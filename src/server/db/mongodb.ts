@@ -1,0 +1,66 @@
+import mongoose from "mongoose";
+
+import { env } from "@/config/env";
+import { ApiError } from "@/server/errors/api-error";
+
+type MongoCache = {
+  connection: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+};
+
+declare global {
+  var mongooseCache: MongoCache | undefined;
+}
+
+const cache: MongoCache = global.mongooseCache ?? {
+  connection: null,
+  promise: null,
+};
+
+global.mongooseCache = cache;
+
+export type MongoHealth =
+  | { status: "connected" }
+  | { status: "not_configured" }
+  | { status: "unavailable" };
+
+export async function connectToDatabase(): Promise<typeof mongoose> {
+  if (!env.MONGODB_URI) {
+    throw new ApiError({
+      code: "DATABASE_NOT_CONFIGURED",
+      message: "The database connection is not configured.",
+      status: 503,
+    });
+  }
+
+  if (cache.connection) {
+    return cache.connection;
+  }
+
+  if (!cache.promise) {
+    cache.promise = mongoose.connect(env.MONGODB_URI, {
+      bufferCommands: false,
+    });
+  }
+
+  try {
+    cache.connection = await cache.promise;
+    return cache.connection;
+  } catch (error) {
+    cache.promise = null;
+    throw error;
+  }
+}
+
+export async function getMongoHealth(): Promise<MongoHealth> {
+  if (!env.MONGODB_URI) {
+    return { status: "not_configured" };
+  }
+
+  try {
+    await connectToDatabase();
+    return { status: "connected" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
