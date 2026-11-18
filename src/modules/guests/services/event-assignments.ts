@@ -1,0 +1,38 @@
+import { Types } from "mongoose";
+import { GuestEventAssignmentModel } from "@/server/db/models/guest-event-assignment";
+import { GuestModel } from "@/server/db/models/guest";
+import { WeddingEventModel } from "@/server/db/models/wedding-event";
+import { resolveEligibleEventIds, type EventEligibilityAssignment } from "@/modules/guests/domain/event-eligibility";
+
+export async function getEligibleEventsForGuests(weddingId: Types.ObjectId | string, guestIds: Types.ObjectId[]) {
+  if (!guestIds.length) return new Map<string, Set<string>>();
+  const guests = await GuestModel.find({ weddingId, _id: { $in: guestIds }, status: "ACTIVE" }).select("_id familyGroupId").lean();
+  if (!guests.length) return new Map<string, Set<string>>();
+
+  const familyIds = [...new Set(guests.flatMap((guest) => guest.familyGroupId ? [guest.familyGroupId] : []))];
+  const assignmentScopes = [
+    { subjectType: "GUEST", subjectId: { $in: guests.map((guest) => guest._id) } },
+    ...(familyIds.length ? [{ subjectType: "FAMILY", subjectId: { $in: familyIds } }] : []),
+  ];
+  const [events, assignments] = await Promise.all([
+    WeddingEventModel.find({ weddingId, isPublished: true }).select("eventKey").lean(),
+    GuestEventAssignmentModel.find({ weddingId, $or: assignmentScopes }).select("subjectType subjectId eventId isEligible").lean(),
+  ]);
+  const eventIds = events.map((event) => event.eventKey);
+  const eligibilityAssignments: EventEligibilityAssignment[] = assignments.map((assignment) => ({
+    subjectType: assignment.subjectType,
+    subjectId: assignment.subjectId.toString(),
+    eventId: assignment.eventId,
+    isEligible: assignment.isEligible,
+  }));
+  const result = new Map<string, Set<string>>();
+  for (const guest of guests) {
+    const guestKey = guest._id.toString();
+    result.set(guestKey, resolveEligibleEventIds(eventIds, {
+      subjectType: "GUEST",
+      subjectId: guestKey,
+      familyGroupId: guest.familyGroupId?.toString(),
+    }, eligibilityAssignments));
+  }
+  return result;
+}

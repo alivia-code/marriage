@@ -1,9 +1,15 @@
+@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Great+Vibes&family=Material+Symbols+Outlined:wght,FILL@300..700,0..1&family=Playfair+Display:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap");
+
 :root {
   color-scheme: light;
   --background: #fffdf9;
   --foreground: #3c3032;
   --accent: #742f40;
   --surface: #f4ede3;
+  --font-playfair: "Playfair Display";
+  --font-jakarta: "Plus Jakarta Sans";
+  --font-script: "Great Vibes";
+  --font-cinzel: "Cinzel";
 }
 
 * {

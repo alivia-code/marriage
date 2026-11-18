@@ -1,0 +1,56 @@
+import { NextRequest, NextResponse } from "next/server";
+import { Types } from "mongoose";
+import { z } from "zod";
+import { assertSameOrigin } from "@/server/auth/session";
+import { GuestModel } from "@/server/db/models/guest";
+import { FamilyGroupModel } from "@/server/db/models/family-group";
+import { ApiError, errorResponse } from "@/server/errors/api-error";
+import { readJson } from "@/server/http/read-json";
+import { requireWeddingAdmin } from "@/modules/website/services/website-access";
+
+const guestPatchSchema = z.object({
+  fullName: z.string().trim().min(1).max(120).optional(),
+  phoneNumber: z.union([z.string().trim().regex(/^\+[1-9]\d{7,14}$/), z.literal("")]).optional(),
+  email: z.union([z.string().trim().email().max(254), z.literal("")]).optional(),
+  familyGroupId: z.string().regex(/^[a-f\d]{24}$/i).optional().or(z.literal("")),
+  notes: z.string().trim().max(1000).optional(),
+}).refine((value) => Object.keys(value).length > 0, "Provide at least one guest field to update.");
+
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ weddingId: string; guestId: string }> }) {
+  try {
+    assertSameOrigin(request);
+    const { weddingId, guestId } = await params;
+    await requireWeddingAdmin(request, weddingId);
+    if (!Types.ObjectId.isValid(guestId)) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
+    const input = guestPatchSchema.parse(await readJson(request));
+    if (input.familyGroupId && !(await FamilyGroupModel.exists({ _id: input.familyGroupId, weddingId }))) throw new ApiError({ code: "FAMILY_NOT_FOUND", message: "Family group not found.", status: 404 });
+    const set: Record<string, unknown> = {};
+    const unset: Record<string, 1> = {};
+    for (const key of ["fullName", "notes"] as const) if (input[key] !== undefined) set[key] = input[key];
+    for (const key of ["phoneNumber", "email"] as const) {
+      if (input[key] === undefined) continue;
+      if (input[key]) set[key] = input[key];
+      else unset[key] = 1;
+    }
+    if (input.familyGroupId !== undefined) {
+      if (input.familyGroupId) set.familyGroupId = input.familyGroupId;
+      else unset.familyGroupId = 1;
+    }
+    const update = { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) };
+    const guest = await GuestModel.findOneAndUpdate({ _id: guestId, weddingId, status: "ACTIVE" }, update, { new: true, runValidators: true }).select("fullName phoneNumber email familyGroupId notes").lean();
+    if (!guest) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
+    return NextResponse.json({ success: true, message: "Guest updated", data: { guest: { ...guest, _id: guest._id.toString(), familyGroupId: guest.familyGroupId?.toString() } } });
+  } catch (error) { return errorResponse(error); }
+}
+
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ weddingId: string; guestId: string }> }) {
+  try {
+    assertSameOrigin(request);
+    const { weddingId, guestId } = await params;
+    await requireWeddingAdmin(request, weddingId);
+    if (!Types.ObjectId.isValid(guestId)) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
+    const guest = await GuestModel.findOneAndUpdate({ _id: guestId, weddingId, status: "ACTIVE" }, { $set: { status: "ARCHIVED" } }, { new: true }).select("_id").lean();
+    if (!guest) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
+    return NextResponse.json({ success: true, message: "Guest archived", data: {} });
+  } catch (error) { return errorResponse(error); }
+}

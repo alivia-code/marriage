@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     const database = await getMongoHealth();
-    const isAvailable = database.status !== "unavailable";
+    const isAvailable = database.status === "connected";
 
     return Response.json(
       {
