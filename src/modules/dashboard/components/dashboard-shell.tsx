@@ -43,8 +43,8 @@ export function WorkspaceIcon({ name }: { name: string }) {
   return <span className={`material-symbols-outlined ${styles.icon}`} aria-hidden="true">{name}</span>;
 }
 
-export function DashboardShell({ section, title, location, admin, preview, publicUrl, signingOut, onSignOut, children }: {
-  section: WorkspaceSection; title: string; location: string; admin: boolean; preview?: string; publicUrl?: string;
+export function DashboardShell({ section, title, location, admin, hasWedding, preview, publicUrl, signingOut, onSignOut, children }: {
+  section: WorkspaceSection; title: string; location: string; admin: boolean; hasWedding: boolean; preview?: string; publicUrl?: string;
   signingOut: boolean; onSignOut: () => void; children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,12 +61,13 @@ export function DashboardShell({ section, title, location, admin, preview, publi
           <span className={styles.mark}>M</span>
           <span><strong>Make My Marriage</strong><small>Atelier Suite</small></span>
         </a>
-        {(admin || publicUrl) && <button className={styles.menuButton} type="button" aria-controls="workspace-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        {(hasWedding || publicUrl) && <button className={styles.menuButton} type="button" aria-controls="workspace-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           <WorkspaceIcon name={menuOpen ? "close" : "menu"} /> <span>{menuOpen ? "Close menu" : "Menu"}</span>
         </button>}
       </div>
       <nav id="workspace-navigation" aria-label="Wedding workspace" className={styles.navigation} data-open={menuOpen}>
         {admin && navigation.map(([id, icon, name]) => <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={() => setMenuOpen(false)}><WorkspaceIcon name={icon} />{name}</a>)}
+        {hasWedding && <a href="/dashboard/overview"><WorkspaceIcon name="favorite" />Wedding Overview</a>}
         {publicUrl && <a href={publicUrl}><WorkspaceIcon name="open_in_new" />Guest Wedding Website</a>}
       </nav>
       <div className={styles.sidebarFooter}>

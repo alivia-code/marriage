@@ -26,7 +26,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
         if (!wedding) throw new ApiError({ code: "NOT_FOUND", message: "Wedding not found.", status: 404 });
         const draft = await WebsiteDraftModel.findOne({ weddingId }).session(mongoSession);
         if (!draft) throw new ApiError({ code: "DRAFT_NOT_FOUND", message: "Website draft was not found.", status: 404 });
-        const eventRecords = await WeddingEventModel.find({ weddingId, isIncludedInDraft: true }).sort({ "draftData.date": 1, "draftData.startTime": 1 }).session(mongoSession).lean();
+        const eventRecords = await WeddingEventModel.find({ weddingId, isIncludedInDraft: true }).sort({ "draftData.date": 1, "draftData.startTime": 1, _id: 1 }).session(mongoSession).lean();
         const content = websiteContentSchema.parse({ ...draft.content, events: eventRecords.map((event) => event.draftData) });
         const latest = await WebsitePublicationModel.findOne({ weddingId }).sort({ version: -1 }).session(mongoSession).lean();
         publishedVersion = (latest?.version ?? 0) + 1;

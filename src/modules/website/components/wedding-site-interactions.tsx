@@ -32,7 +32,7 @@ function useWeddingControls() {
   return controls;
 }
 
-export function WeddingSiteShell({ children, content, initialTheme = "editorial-romance" }: { children: ReactNode; content: WebsiteContent; initialTheme?: Theme }) {
+export function WeddingSiteShell({ children, content, initialTheme = "editorial-romance", preview }: { children: ReactNode; content: WebsiteContent; initialTheme?: Theme; preview?: boolean }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [invitationOpen, setInvitationOpen] = useState(false);
   const [invitationMode, setInvitationMode] = useState<"seal" | "card">("seal");
@@ -81,13 +81,13 @@ export function WeddingSiteShell({ children, content, initialTheme = "editorial-
     <WeddingControlsContext.Provider value={{ openInvitation }}>
       <div className={styles.site} data-theme={theme} data-wedding-site>
         {children}
-        <div className={styles.themeSwitcher} aria-label="Atelier theme preview">
+        <div id="wedding-themes" className={styles.themeSwitcher} aria-label="Wedding themes">
           <span className={styles.themeSwitcherLabel}>
             <span className="material-symbols-outlined" aria-hidden="true">palette</span>
             <span>Atelier Theme:</span>
           </span>
           <div className={styles.themeButtons} role="group" aria-label="Choose a visual theme">
-            {themeOptions.map((option, index) => (
+            {themeOptions.map((option) => (
               <button
                 className={theme === option.id ? styles.themeButtonActive : styles.themeButton}
                 key={option.id}
@@ -95,11 +95,12 @@ export function WeddingSiteShell({ children, content, initialTheme = "editorial-
                 aria-pressed={theme === option.id}
                 type="button"
               >
-                <span className={styles.themeNumber}>{index + 1}.</span> {option.label}
+                {option.label}
               </button>
             ))}
           </div>
         </div>
+        {preview && <p className={styles.previewNotice}>Private draft preview</p>}
         {invitationOpen && (
           <div
             className={styles.modalBackdrop}
@@ -253,6 +254,7 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
             { href: "#venue", label: content.venue || "Wedding venue" },
             { href: "#gallery", label: "Fine Art Gallery" },
             { href: "#rsvp", label: "Solemn RSVP" },
+            { href: "#wedding-themes", label: "Visual Themes" },
           ].map((link, index) => (
             <a href={link.href} onClick={closeMenu} key={link.href}>
               <span>{link.label}</span><span className={styles.drawerIndex}>{String(index + 1).padStart(2, "0")}</span>
@@ -277,6 +279,8 @@ export function GalleryGrid({ images }: { images: readonly WeddingImage[] }) {
   const lightboxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!activeImage) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setActiveImage(null);
@@ -290,28 +294,27 @@ export function GalleryGrid({ images }: { images: readonly WeddingImage[] }) {
     };
     document.addEventListener("keydown", closeOnEscape);
     lightboxRef.current?.querySelector<HTMLElement>("button")?.focus();
-    return () => { document.removeEventListener("keydown", closeOnEscape); previousFocus?.focus(); };
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", closeOnEscape); previousFocus?.focus(); };
   }, [activeImage]);
 
   return (
     <>
       <div className={styles.galleryGrid}>
         {images.map((image, index) => (
-          <article className={styles.galleryCard} key={image.src}>
-            <button className={styles.galleryImageButton} onClick={() => setActiveImage(image)} type="button" aria-label={`Preview ${image.title}`}>
+          <article className={styles.galleryCard} key={`${image.src}-${index}`}>
+            <button className={styles.galleryImageButton} onClick={() => setActiveImage(image)} type="button" aria-label={`Preview ${image.title || image.alt}`}>
               <span className={styles.galleryImage}>
-                <Image alt={image.alt} fill sizes="(max-width: 680px) 90vw, (max-width: 1024px) 45vw, 30vw" src={image.src} />
+                <Image alt={image.alt} fill sizes="(max-width: 600px) 90vw, (max-width: 900px) 45vw, (max-width: 1280px) 30vw, 380px" src={image.src} unoptimized={image.src.startsWith("/api/")} />
                 <span className={styles.galleryImageOverlay} aria-hidden="true">
                   <span className="material-symbols-outlined">visibility</span>
                   <span>Expand</span>
                 </span>
               </span>
             </button>
-            <div className={styles.galleryCaption}>
-              <span className={styles.galleryIndex}>0{index + 1}</span>
-              <div><h3>{image.title}</h3><p>{image.caption}</p></div>
-              <span className={styles.galleryRatio}>4:3</span>
-            </div>
+            {(image.title || image.caption) && <div className={styles.galleryCaption}>
+              {image.title && <h3>{image.title}</h3>}
+              {image.caption && <p>{image.caption}</p>}
+            </div>}
           </article>
         ))}
       </div>
@@ -323,9 +326,9 @@ export function GalleryGrid({ images }: { images: readonly WeddingImage[] }) {
               <span className="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
             <div className={styles.lightboxImage}>
-              <Image alt={activeImage.alt} fill sizes="90vw" src={activeImage.src} priority />
+              <Image alt={activeImage.alt} fill sizes="90vw" src={activeImage.src} priority unoptimized={activeImage.src.startsWith("/api/")} />
             </div>
-            <h2 id="lightbox-title">{activeImage.title}</h2>
+            <h2 id="lightbox-title">{activeImage.title || activeImage.alt}</h2>
             <p>{activeImage.caption}</p>
           </div>
         </div>

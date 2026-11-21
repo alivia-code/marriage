@@ -99,6 +99,20 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Validation: Lint, type checking, all 13 tests, and the production build passed. Chromium verified desktop and mobile navigation, guest and ceremony persistence, sign-out, and denial of anonymous and cross-wedding overview access.
 - Follow-up: Build the deferred planning modules in later phases. Manager capabilities and external-provider workflows retain their existing scope.
 
+### 10. Stitch wedding onboarding and overview
+
+- Delivered: Four-field wedding setup with a live invitation preview and a draft that can be saved in the current tab. Creating a wedding opens a dedicated overview with the saved details, countdown, and links to the workspace, editing, and private website preview.
+- Integration: Reused the existing wedding and session APIs. Prevented login and registration submissions before the client is ready, and set both forms to POST so a native submission keeps credentials out of the URL.
+- Validation: Chromium verified registration, field validation, draft recovery, wedding creation, saved details after refresh and editing, private preview, navigation, and sign-out with isolated Atlas data. Layout checks covered desktop and mobile.
+- Stitch follow-up: Restored the original Overview portrait from the approved project and aligned both screens' spacing, typography, and photo framing with the approved designs.
+
+### 11. Wedding website preview and theme layout
+
+- Delivered: Aligned photo layouts, typography, navigation, gallery cards, and overlays across the four wedding website themes.
+- Data: Preview and published pages share guest-visible event and photo rules. Preview reads the saved draft and the public site reads the published snapshot.
+- Validation: Chromium verified preview and published layout parity at five widths, draft isolation, and guest-facing controls on an isolated QA wedding. Lint, type checking, 13 tests, and the production build passed.
+- Follow-up: Repeat uploaded-photo delivery checks when R2 credentials are available.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

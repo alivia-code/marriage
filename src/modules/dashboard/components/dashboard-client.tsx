@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { WebsiteContent, WebsiteTemplateId } from "@/modules/website/website-content";
 import { GuestManager } from "./guest-manager";
 import { GalleryManager } from "./gallery-manager";
@@ -9,32 +9,16 @@ import { PartnerAdminManager } from "./partner-admin-manager";
 import { RsvpDashboard } from "./rsvp-dashboard";
 import { WeddingProfileManager } from "./wedding-profile-manager";
 import { DashboardShell, useWorkspaceSection, type WorkspaceSection } from "./dashboard-shell";
+import { WeddingOnboarding } from "./wedding-onboarding";
+import { workspaceApi as api, type WeddingSummary, type WorkspaceAccount } from "../workspace-api";
 import { DashboardOverview } from "./dashboard-overview";
 import styles from "../styles/dashboard.module.css";
 import workspace from "../styles/workspace.module.css";
 
-type WeddingSummary = {
-  id: string;
-  weddingTitle: string;
-  slug: string;
-  weddingDate: string | null;
-  location: { venue?: string; city?: string; state?: string; country?: string };
-  websiteVisibility: "HIDDEN" | "PUBLIC";
-  role: "ADMIN" | "MANAGER";
-};
 type Draft = { templateId: WebsiteTemplateId; content: WebsiteContent; updatedAt: string };
-type ApiResult<T> = { success: boolean; message?: string; data?: T };
-
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
-  const result = await response.json() as ApiResult<T>;
-  if (!response.ok || !result.success || !result.data) throw new Error(result.message ?? "Request failed. Please try again.");
-  return result.data;
-}
-
 export function DashboardClient() {
   const router = useRouter();
-  const [userName, setUserName] = useState("");
+  const [account, setAccount] = useState<WorkspaceAccount | null>(null);
   const [wedding, setWedding] = useState<WeddingSummary | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(true);
@@ -54,8 +38,8 @@ export function DashboardClient() {
     setBusy(true);
     setError("");
     try {
-      const auth = await api<{ user: { fullName: string; phoneNumber?: string | null } }>("/api/v1/auth/me");
-      setUserName(auth.user.fullName);
+      const auth = await api<{ user: WorkspaceAccount }>("/api/v1/auth/me");
+      setAccount(auth.user);
       if (!auth.user.phoneNumber) {
         router.replace("/complete-profile");
         return;
@@ -84,29 +68,6 @@ export function DashboardClient() {
       router.replace("/");
       router.refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not sign out."); }
-    finally { setSaving(false); }
-  }
-
-  async function createWedding(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      weddingTitle: String(form.get("weddingTitle")),
-      brideName: String(form.get("brideName")),
-      groomName: String(form.get("groomName")),
-      weddingDate: String(form.get("weddingDate") ?? "") || null,
-      venue: String(form.get("venue") ?? ""),
-      city: String(form.get("city") ?? ""),
-      state: String(form.get("state") ?? ""),
-      country: String(form.get("country") ?? "India"),
-    };
-    try {
-      await api("/api/v1/weddings", { method: "POST", body: JSON.stringify(payload) });
-      setMessage("Wedding workspace created. Your website is still private until you publish it.");
-      await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Wedding could not be created."); }
     finally { setSaving(false); }
   }
 
@@ -173,44 +134,19 @@ export function DashboardClient() {
 
   if (busy) return <main className={styles.dashboardPage} aria-live="polite">Loading your wedding workspace…</main>;
 
+  if (!wedding && workspaceLoaded && account) return <WeddingOnboarding account={account} />;
+
   const venue = wedding ? [wedding.location.venue, wedding.location.city, wedding.location.state].filter(Boolean).join(", ") : "";
   const admin = wedding?.role === "ADMIN" && Boolean(draft);
   const preview = admin ? `/dashboard/website/preview/${wedding!.id}` : undefined;
   const publicUrl = wedding?.websiteVisibility === "PUBLIC" ? `/w/${wedding.slug}` : undefined;
   return (
-    <DashboardShell section={section} title={wedding?.weddingTitle ?? (userName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} preview={preview} publicUrl={publicUrl} signingOut={saving} onSignOut={() => void logout()}>
+    <DashboardShell section={section} title={wedding?.weddingTitle ?? (account?.fullName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} hasWedding={Boolean(wedding)} preview={preview} publicUrl={publicUrl} signingOut={saving} onSignOut={() => void logout()}>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
       {!workspaceLoaded && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
       {wedding?.role === "MANAGER" && <section className={styles.panel}><h1>{wedding.weddingTitle}</h1><p>You are signed in as a Manager. Editing tools in this workspace require Admin access.</p>{publicUrl && <a href={publicUrl}>Open guest wedding website</a>}</section>}
       {wedding?.role === "ADMIN" && !draft && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
-
-      {!wedding && workspaceLoaded && <section className={styles.panel} aria-labelledby="create-wedding-title">
-        <h1 id="create-wedding-title">Set up your wedding</h1>
-        <p>Create your workspace. The public website remains hidden until you publish a version.</p>
-        <form className={styles.editorForm} onSubmit={createWedding}>
-          <fieldset className={styles.sectionEditor}>
-            <legend>Couple and wedding details</legend>
-            <div className={styles.grid}>
-              <label>Bride&apos;s name (required)<input name="brideName" required maxLength={120} placeholder="Riya Sharma" /></label>
-              <label>Groom&apos;s name (required)<input name="groomName" required maxLength={120} placeholder="Aarav Kapoor" /></label>
-            </div>
-            <label>Workspace title (required)<input name="weddingTitle" required maxLength={160} placeholder="Riya & Aarav's Wedding" /></label>
-          </fieldset>
-          <fieldset className={styles.sectionEditor}>
-            <legend>Date and location</legend>
-            <p>All fields in this section are optional. You can fill them in later.</p>
-            <div className={styles.grid}>
-              <label>Wedding date<input name="weddingDate" type="date" /></label>
-              <label>Venue<input name="venue" maxLength={200} placeholder="Lake Palace" /></label>
-              <label>City<input name="city" maxLength={100} placeholder="Udaipur" /></label>
-              <label>State or region<input name="state" maxLength={100} placeholder="Rajasthan" /></label>
-              <label>Country<input name="country" defaultValue="India" maxLength={100} /></label>
-            </div>
-          </fieldset>
-          <button className={styles.primary} disabled={saving} type="submit">{saving ? "Creating…" : "Create wedding workspace"}</button>
-        </form>
-      </section>}
 
       {wedding && draft && <>
         <DashboardOverview weddingId={wedding.id} title={wedding.weddingTitle} weddingDate={wedding.weddingDate} venue={venue} role={wedding.role} active={section === "overview"} onAddEvent={() => { addEvent(); window.location.hash = "events"; }} />
@@ -302,7 +238,7 @@ export function DashboardClient() {
               <p className={styles.notice}>Guest RSVP and song suggestions are available through approved invitation links. Gallery access is managed below.</p>
             </fieldset>
             <fieldset className={styles.sectionEditor}><legend>Music playlist</legend>
-              {draft.content.songs.map((song, index) => <div className={styles.sectionEditor} key={`${song.title}-${index}`}>
+              {draft.content.songs.map((song, index) => <div className={styles.sectionEditor} key={index}>
                 <div className={styles.grid}>
                   <label>Song title<input value={song.title} onChange={(e) => updateContent("songs", draft.content.songs.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} /></label>
                   <label>Film or album<input value={song.film} onChange={(e) => updateContent("songs", draft.content.songs.map((item, i) => i === index ? { ...item, film: e.target.value } : item))} /></label>

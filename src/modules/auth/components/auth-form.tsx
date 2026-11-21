@@ -7,6 +7,7 @@ import styles from "@/modules/dashboard/styles/dashboard.module.css";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmationError, setConfirmationError] = useState("");
@@ -19,9 +20,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     if (authError) setError(authError);
     const requestedReturnTo = query.get("return_to") ?? "";
     if (/^\/wedding-admin-invitation\/[A-Za-z0-9_-]{43}$/.test(requestedReturnTo)) setReturnTo(requestedReturnTo);
+    setReady(true);
   }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ready) return;
     setBusy(true);
     setError("");
     setConfirmationError("");
@@ -72,7 +75,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <p className={styles.kicker}>Make My Marriage</p>
         <h1 id="auth-title">{mode === "login" ? "Welcome Back" : "Start Your Journey"}</h1>
         <p>{mode === "login" ? "Sign in to continue planning your celebration." : "Create your account and bring your wedding plans together."}</p>
-        <form className={styles.form} onSubmit={submit} onChange={(event) => {
+        <form className={styles.form} method="post" onSubmit={submit} onChange={(event) => {
           if (event.target instanceof HTMLInputElement && ["password", "confirmPassword"].includes(event.target.name)) setConfirmationError("");
         }}>
           {mode === "register" && <>
@@ -88,7 +91,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             <button className={styles.secondary} type="button" aria-pressed={showConfirmation} onClick={() => setShowConfirmation((visible) => !visible)}>{showConfirmation ? "Hide confirmation" : "Show confirmation"}</button>
           </div>}
           {error && <p className={styles.error} role="alert">{error}</p>}
-          <button className={styles.primary} disabled={busy} type="submit">{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
+          <button className={styles.primary} disabled={!ready || busy} type="submit">{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
         </form>
         <p className={styles.authSwitch}><a href={`/api/v1/auth/google/start${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Continue with Google</a></p>
         {mode === "login" && <p className={styles.authSwitch}><a href="/forgot-password">Forgot password?</a></p>}
