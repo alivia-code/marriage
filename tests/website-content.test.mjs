@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createEmptyWebsiteContent, getPublicWebsiteContent, websiteContentSchema } from "../src/modules/website/website-content.ts";
+import { getWeddingMonogram } from "../src/modules/website/wedding-monogram.ts";
+
+test("the monogram can be calculated outside the client component tree", () => {
+  assert.equal(getWeddingMonogram({ bride: " Riya Sharma ", groom: "Aarav Kapoor" }), "RA");
+  assert.equal(getWeddingMonogram({ bride: "", groom: "" }), "♥");
+});
+
+test("story photographs are optional and use the same approved sources as website photos", () => {
+  const content = createEmptyWebsiteContent({ brideName: "Riya", groomName: "Aarav", weddingDate: null, venue: "", location: "" });
+  const chapter = { title: "Our first meeting", date: "", place: "", copy: "", note: "" };
+  const photoSrc = "/api/v1/public/weddings/test-wedding/gallery/0123456789abcdef01234567";
+  assert.equal(websiteContentSchema.parse({ ...content, story: [chapter] }).story[0].photoSrc, undefined);
+  assert.equal(websiteContentSchema.parse({ ...content, story: [{ ...chapter, photoSrc }] }).story[0].photoSrc, photoSrc);
+  assert.equal(websiteContentSchema.safeParse({ ...content, story: [{ ...chapter, photoSrc: "https://example.test/photo.jpg" }] }).success, false);
+});
 
 test("new wedding content starts empty but matches the public site schema", () => {
   const content = createEmptyWebsiteContent({

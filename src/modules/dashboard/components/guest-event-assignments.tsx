@@ -49,7 +49,7 @@ export function GuestEventAssignments({ weddingId, guests, families, events }: {
   }
 
   return <fieldset className={styles.sectionEditor}><legend>Guest event eligibility</legend>
-    <p>Set family defaults and optional individual overrides. Guests inherit every published event until a family or individual assignment is saved.</p>
+    <p>Choose the events each family or guest can be invited to. Individual selections override family defaults. Guests without assignments are not eligible for an event.</p>
     <div className={styles.grid}>
       <label>Assign by<select value={subjectType} onChange={(event) => setSubjectType(event.target.value as "GUEST" | "FAMILY")}><option value="GUEST">Individual guest</option><option value="FAMILY">Family default</option></select></label>
       <label>{subjectType === "GUEST" ? "Guest" : "Family group"}<select value={subjectId} onChange={(event) => setSubjectId(event.target.value)}><option value="">Choose {subjectType === "GUEST" ? "guest" : "family"}</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>

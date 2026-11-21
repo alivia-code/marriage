@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "@/modules/dashboard/styles/dashboard.module.css";
@@ -8,6 +9,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirmationError, setConfirmationError] = useState("");
   const [returnTo, setReturnTo] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -22,19 +24,42 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     event.preventDefault();
     setBusy(true);
     setError("");
-    const form = new FormData(event.currentTarget);
+    setConfirmationError("");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const payload = mode === "login"
       ? { identifier: String(form.get("identifier")), password: String(form.get("password")) }
       : { fullName: String(form.get("fullName")), phoneNumber: String(form.get("phoneNumber")), email: String(form.get("email") ?? ""), password: String(form.get("password")), confirmPassword: String(form.get("confirmPassword")) };
     try {
-      const response = await fetch(`/api/v1/auth/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const result = await response.json() as { success: boolean; message?: string; errors?: unknown };
+      const response = await fetch(`/api/v1/auth/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(20_000),
+      });
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.includes("application/json")) {
+        throw new Error(response.ok ? "The server returned an unexpected response. Please try again." : `We couldn't ${mode === "login" ? "sign you in" : "create your account"} right now. Please try again.`);
+      }
+      const result = await response.json() as {
+        success: boolean;
+        message?: string;
+        errors?: { fieldErrors?: { confirmPassword?: string[] } };
+      };
+      const passwordMismatch = result.errors?.fieldErrors?.confirmPassword?.[0];
+      if (mode === "register" && response.status === 422 && passwordMismatch) {
+        setConfirmationError(passwordMismatch);
+        formElement.querySelector<HTMLInputElement>("[name=confirmPassword]")?.focus();
+        return;
+      }
       if (!response.ok || !result.success) throw new Error(result.message ?? "Unable to continue. Please check your details.");
       const target = /^\/wedding-admin-invitation\/[A-Za-z0-9_-]{43}$/.test(returnTo) ? returnTo : "/dashboard";
       router.replace(target);
       router.refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "A network error occurred. Please try again.");
+      setError(reason instanceof DOMException && reason.name === "TimeoutError"
+        ? "This is taking longer than expected. Please try again."
+        : reason instanceof Error ? reason.message : "A network error occurred. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -43,10 +68,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   return (
     <main className={styles.authPage}>
       <section className={styles.authCard} aria-labelledby="auth-title">
+        <Link className={styles.authClose} href="/" aria-label="Close and return to the homepage">×</Link>
         <p className={styles.kicker}>Make My Marriage</p>
-        <h1 id="auth-title">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p>Manage your wedding details and guest website in one place.</p>
-        <form className={styles.form} onSubmit={submit}>
+        <h1 id="auth-title">{mode === "login" ? "Welcome Back" : "Start Your Journey"}</h1>
+        <p>{mode === "login" ? "Sign in to continue planning your celebration." : "Create your account and bring your wedding plans together."}</p>
+        <form className={styles.form} onSubmit={submit} onChange={(event) => {
+          if (event.target instanceof HTMLInputElement && ["password", "confirmPassword"].includes(event.target.name)) setConfirmationError("");
+        }}>
           {mode === "register" && <>
             <label>Full name<input name="fullName" autoComplete="name" required maxLength={120} /></label>
             <label>Mobile number<input name="phoneNumber" type="tel" autoComplete="tel" placeholder="+919876543210" required pattern="\+[1-9][0-9]{7,14}" /></label>
@@ -54,7 +82,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           </>}
           {mode === "login" && <label>Email or mobile number<input name="identifier" autoComplete="username" required /></label>}
           <label>Password<input name="password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 12} maxLength={128} required /><button className={styles.secondary} type="button" aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? "Hide password" : "Show password"}</button></label>
-          {mode === "register" && <label>Confirm password<input name="confirmPassword" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={128} required /><button className={styles.secondary} type="button" aria-pressed={showConfirmation} onClick={() => setShowConfirmation((visible) => !visible)}>{showConfirmation ? "Hide confirmation" : "Show confirmation"}</button></label>}
+          {mode === "register" && <div>
+            <label>Confirm password<input name="confirmPassword" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={128} required aria-invalid={confirmationError ? true : undefined} aria-describedby={confirmationError ? "confirmation-error" : undefined} /></label>
+            {confirmationError && <p className={styles.error} role="alert" id="confirmation-error">{confirmationError}</p>}
+            <button className={styles.secondary} type="button" aria-pressed={showConfirmation} onClick={() => setShowConfirmation((visible) => !visible)}>{showConfirmation ? "Hide confirmation" : "Show confirmation"}</button>
+          </div>}
           {error && <p className={styles.error} role="alert">{error}</p>}
           <button className={styles.primary} disabled={busy} type="submit">{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
         </form>

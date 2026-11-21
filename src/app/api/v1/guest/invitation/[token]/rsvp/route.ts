@@ -5,7 +5,7 @@ import { assertSameOrigin, enforceAuthRateLimit } from "@/server/auth/session";
 import { GuestRsvpModel } from "@/server/db/models/guest-rsvp";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
-import { getAuthorizedGuestInvitation, getInvitationResponses } from "@/modules/invitations/services/guest-invitation";
+import { getAuthorizedGuestInvitation, getInvitationResponses, markInvitationRsvpSaved } from "@/modules/invitations/services/guest-invitation";
 
 type RouteProps = { params: Promise<{ token: string }> };
 const submissionSchema = z.object({ responses: z.array(z.object({ guestId: z.string().regex(/^[a-f\d]{24}$/i), eventId: z.string().min(1).max(64), response: z.enum(["ACCEPTED", "DECLINED"]) })).min(1).max(100) });
@@ -15,7 +15,7 @@ export async function GET(_request: NextRequest, { params }: RouteProps) {
     const { token } = await params;
     const invitation = await getAuthorizedGuestInvitation(token);
     const responses = await getInvitationResponses(invitation);
-    return NextResponse.json({ success: true, message: "RSVP responses loaded", data: { guests: invitation.guests, events: invitation.events, responses } });
+    return NextResponse.json({ success: true, message: "RSVP responses loaded", data: { guests: invitation.guests, events: invitation.events, responses, locked: false, submittedAt: invitation.rsvpSubmittedAt ?? null } });
   } catch (error) { return errorResponse(error); }
 }
 
@@ -36,6 +36,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
+        await markInvitationRsvpSaved(invitation.weddingId, invitation.invitationId, token, session);
         await GuestRsvpModel.bulkWrite(input.responses.map((item) => ({
           updateOne: {
             filter: { weddingId: new Types.ObjectId(invitation.weddingId), guestId: new Types.ObjectId(item.guestId), eventId: item.eventId },
@@ -46,6 +47,6 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
       });
     } finally { await session.endSession(); }
     const responses = await getInvitationResponses(invitation);
-    return NextResponse.json({ success: true, message: "Your RSVP has been saved", data: { responses } });
+    return NextResponse.json({ success: true, message: "Your RSVP has been saved", data: { responses, locked: false } });
   } catch (error) { return errorResponse(error); }
 }

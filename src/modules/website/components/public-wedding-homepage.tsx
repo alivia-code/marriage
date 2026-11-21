@@ -3,11 +3,11 @@ import {
   AddToCalendarLink,
   CopyConciergeButton,
   GalleryGrid,
-  getWeddingMonogram,
   InvitationTrigger,
   SiteHeader,
   WeddingSiteShell,
 } from "./wedding-site-interactions";
+import { getWeddingMonogram } from "../wedding-monogram";
 import styles from "../styles/public-wedding-homepage.module.css";
 import type { WebsiteContent, WebsiteTemplateId } from "../website-content";
 import { GuestRsvpForm } from "@/modules/invitations/components/guest-rsvp-form";
@@ -17,7 +17,7 @@ const sectionIds = ["hero", "story", "itinerary", "sangeet", "venue", "gallery",
 
 type GuestInvitationView = { token: string; guests: { id: string; fullName: string }[]; events: { id: string; title: string; dateLabel: string; venue: string }[] };
 
-export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation }: { wedding: WebsiteContent; templateId?: WebsiteTemplateId; invitation?: GuestInvitationView }) {
+export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation, storyPhotoUrl = (src) => src }: { wedding: WebsiteContent; templateId?: WebsiteTemplateId; invitation?: GuestInvitationView; storyPhotoUrl?: (src: string) => string }) {
   const [coupleImage, sangeetImage, stationeryImage] = wedding.gallery;
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([wedding.venueAddress, wedding.venue, wedding.location].filter(Boolean).join(", "))}`;
   const initialTheme = ({ EDITORIAL_ROMANCE: "editorial-romance", MODERN_CLASSIC: "modern-classic", INDIAN_CONTEMPORARY: "indian-contemporary", INTIMATE_CELEBRATION: "intimate-celebration" } as const)[templateId];
@@ -74,6 +74,9 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
                 <div className={styles.storyMarker} aria-hidden="true"><span>0{index + 1}</span></div>
                 <div className={styles.storyMeta}><span>{chapter.date}</span><span>{chapter.place}</span></div>
                 <h3>{chapter.title}</h3>
+                {wedding.gallery.filter((photo) => photo.src === chapter.photoSrc).slice(0, 1).map((photo) => (
+                  <Image key={photo.src} className={styles.storyPhoto} src={storyPhotoUrl(photo.src)} alt={photo.alt} width={720} height={480} unoptimized />
+                ))}
                 <p>{chapter.copy}</p>
                 <span className={styles.storyNote}>{chapter.note}</span>
               </article>
@@ -117,14 +120,24 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
         <section className={`${styles.section} ${styles.sangeetSection}`} id={sectionIds[3]} aria-labelledby="sangeet-title">
           <div className={styles.sangeetIntro}>
             <p className={styles.eyebrow}>Music &amp; Celebration</p>
-            <h2 id="sangeet-title">Suggest a Sangeet Track</h2>
-            <p>Share a favourite song for the celebration.</p>
+            <h2 id="sangeet-title">Sangeet Music</h2>
             {sangeetImage && <div className={styles.musicArtwork}>
               <Image alt={sangeetImage.alt} fill sizes="(max-width: 760px) 90vw, 42vw" src={sangeetImage.src} />
               <span className={styles.musicArtworkCaption}>{sangeetImage.title}</span>
             </div>}
           </div>
           <div className={styles.songPanel}>
+            {wedding.songs.length > 0 && <section className={styles.couplePlaylist} aria-labelledby="couple-playlist-title">
+              <h3 id="couple-playlist-title">The Couple’s Playlist</h3>
+              <ol>
+                {wedding.songs.map((song, index) => (
+                  <li key={`${song.title}-${index}`}>
+                    <strong>{song.title}</strong>
+                    {song.film && <span>{song.film}</span>}
+                  </li>
+                ))}
+              </ol>
+            </section>}
             <GuestMusicWidget token={invitation?.token} guests={invitation?.guests ?? []} />
           </div>
         </section>

@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import styles from "../styles/dashboard.module.css";
 import { GuestEventAssignments } from "./guest-event-assignments";
+import { WeddingSideField } from "./wedding-side-field";
+import type { WeddingSide } from "@/modules/guests/domain/wedding-side";
 
-type Guest = { _id: string; fullName: string; phoneNumber?: string; email?: string; familyGroupId?: string; notes?: string };
-type Family = { _id: string; familyName: string };
+type Guest = { _id: string; fullName: string; phoneNumber?: string; email?: string; familyGroupId?: string; notes?: string; side?: WeddingSide | null };
+type Family = { _id: string; familyName: string; side?: WeddingSide | null };
+const sideLabel = (side?: WeddingSide | null) => side === "BRIDE" ? "Bride’s side" : side === "GROOM" ? "Groom’s side" : "Side not specified";
 type EventItem = { id: string; title: string; dateLabel: string; venue: string };
 type Invitation = { _id: string; recipientType: string; status: string; expiresAt?: string; createdAt: string };
 type Data<T> = { success: boolean; message?: string; data?: T };
@@ -17,7 +20,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return result.data;
 }
 
-export function GuestManager({ weddingId }: { weddingId: string }) {
+export function GuestManager({ weddingId, publicationRevision }: { weddingId: string; publicationRevision: number }) {
   const [guests, setGuests] = useState<Guest[]>([]);
   const [families, setFamilies] = useState<Family[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -47,14 +50,14 @@ export function GuestManager({ weddingId }: { weddingId: string }) {
     finally { setBusy(false); }
   }, [weddingId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, publicationRevision]);
 
   async function addGuest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(""); setMessage("");
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     try {
-      await request(`/api/v1/weddings/${weddingId}/guests`, { method: "POST", body: JSON.stringify({ fullName: String(form.get("fullName")), phoneNumber: String(form.get("phoneNumber") ?? ""), email: String(form.get("email") ?? ""), familyGroupId: String(form.get("familyGroupId") ?? ""), notes: String(form.get("notes") ?? "") }) });
+      await request(`/api/v1/weddings/${weddingId}/guests`, { method: "POST", body: JSON.stringify({ side: form.get("side") || null, fullName: String(form.get("fullName")), phoneNumber: String(form.get("phoneNumber") ?? ""), email: String(form.get("email") ?? ""), familyGroupId: String(form.get("familyGroupId") ?? ""), notes: String(form.get("notes") ?? "") }) });
       formElement.reset(); setMessage("Guest added."); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Guest could not be added."); }
     finally { setSaving(false); }
@@ -65,7 +68,7 @@ export function GuestManager({ weddingId }: { weddingId: string }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     try {
-      await request(`/api/v1/weddings/${weddingId}/families`, { method: "POST", body: JSON.stringify({ familyName: String(form.get("familyName")), notes: String(form.get("notes") ?? "") }) });
+      await request(`/api/v1/weddings/${weddingId}/families`, { method: "POST", body: JSON.stringify({ side: form.get("side") || null, familyName: String(form.get("familyName")), notes: String(form.get("notes") ?? "") }) });
       formElement.reset(); setMessage("Family group created. Add guests to it from the guest form."); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Family group could not be created."); }
     finally { setSaving(false); }
@@ -77,7 +80,7 @@ export function GuestManager({ weddingId }: { weddingId: string }) {
     setSaving(true); setError(""); setMessage("");
     const form = new FormData(event.currentTarget);
     try {
-      await request("/api/v1/weddings/" + weddingId + "/guests/" + editingGuest._id, { method: "PATCH", body: JSON.stringify({ fullName: String(form.get("fullName")), phoneNumber: String(form.get("phoneNumber") ?? ""), email: String(form.get("email") ?? ""), familyGroupId: String(form.get("familyGroupId") ?? ""), notes: String(form.get("notes") ?? "") }) });
+      await request("/api/v1/weddings/" + weddingId + "/guests/" + editingGuest._id, { method: "PATCH", body: JSON.stringify({ side: form.get("side") || null, fullName: String(form.get("fullName")), phoneNumber: String(form.get("phoneNumber") ?? ""), email: String(form.get("email") ?? ""), familyGroupId: String(form.get("familyGroupId") ?? ""), notes: String(form.get("notes") ?? "") }) });
       setEditingGuest(null); setMessage("Guest details updated."); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Guest details could not be updated."); }
     finally { setSaving(false); }
@@ -91,6 +94,18 @@ export function GuestManager({ weddingId }: { weddingId: string }) {
       if (editingGuest?._id === guest._id) setEditingGuest(null);
       setMessage("Guest archived."); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Guest could not be archived."); }
+    finally { setSaving(false); }
+  }
+
+  async function updateFamilySide(event: FormEvent<HTMLFormElement>, familyId: string) {
+    event.preventDefault();
+    const side = new FormData(event.currentTarget).get("side") || null;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      await request(`/api/v1/weddings/${weddingId}/families`, { method: "PATCH", body: JSON.stringify({ familyId, side }) });
+      setMessage("Family wedding side updated.");
+      await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Family side could not be updated."); }
     finally { setSaving(false); }
   }
 
@@ -159,6 +174,7 @@ export function GuestManager({ weddingId }: { weddingId: string }) {
       <div className={styles.grid}>
         <form className={styles.editorForm} onSubmit={addGuest}>
           <h3>Add an individual guest</h3>
+          <WeddingSideField />
           <label>Full name<input name="fullName" required maxLength={120} /></label>
           <label>Mobile number<input name="phoneNumber" type="tel" placeholder="+919876543210" pattern="\+[1-9][0-9]{7,14}" /></label>
           <label>Email<input name="email" type="email" maxLength={254} /></label>
@@ -167,16 +183,28 @@ export function GuestManager({ weddingId }: { weddingId: string }) {
         </form>
         <form className={styles.editorForm} onSubmit={addFamily}>
           <h3>Create a family group</h3>
+          <WeddingSideField />
           <label>Family name<input name="familyName" required maxLength={160} /></label>
           <label>Notes<textarea name="notes" maxLength={1000} /></label>
           <button className={styles.secondary} disabled={saving} type="submit">Create family group</button>
         </form>
       </div>
       <hr className={styles.divider} />
+      <h3>Family groups</h3>
+      {families.map((family) => <form key={family._id} className={styles.editorForm} onSubmit={(event) => void updateFamilySide(event, family._id)}>
+        <strong>{family.familyName}</strong>
+        <WeddingSideField value={family.side} />
+        <button className={styles.secondary} type="submit" disabled={saving}>Save family side</button>
+      </form>)}
       <h3>Guest list ({guests.length})</h3>
-      {guests.length ? <ul>{guests.map((guest) => <li key={guest._id}>{guest.fullName}{guest.email ? ` · ${guest.email}` : ""}{guest.phoneNumber ? ` · ${guest.phoneNumber}` : ""}<div className={styles.actions}><button className={styles.secondary} type="button" disabled={saving} onClick={() => setEditingGuest(guest)}>Edit</button><button className={styles.danger} type="button" disabled={saving} onClick={() => void archiveGuest(guest)}>Archive</button></div></li>)}</ul> : <p>No guests added yet.</p>}
+      {guests.length ? <ul>{guests.map((guest) => <li key={guest._id}>
+        {guest.fullName} · {sideLabel(guest.side)}
+        {guest.email ? ` · ${guest.email}` : ""}{guest.phoneNumber ? ` · ${guest.phoneNumber}` : ""}
+        <div className={styles.actions}><button className={styles.secondary} type="button" disabled={saving} onClick={() => setEditingGuest(guest)}>Edit</button><button className={styles.danger} type="button" disabled={saving} onClick={() => void archiveGuest(guest)}>Archive</button></div>
+      </li>)}</ul> : <p>No guests added yet.</p>}
       {editingGuest && <form className={styles.editorForm} onSubmit={updateGuest}>
         <h3>Edit {editingGuest.fullName}</h3>
+        <WeddingSideField key={editingGuest._id} value={editingGuest.side} />
         <label>Full name<input name="fullName" defaultValue={editingGuest.fullName} required maxLength={120} /></label>
         <label>Mobile number<input name="phoneNumber" type="tel" defaultValue={editingGuest.phoneNumber ?? ""} pattern="\+[1-9][0-9]{7,14}" /></label>
         <label>Email<input name="email" type="email" defaultValue={editingGuest.email ?? ""} maxLength={254} /></label>
@@ -186,15 +214,16 @@ export function GuestManager({ weddingId }: { weddingId: string }) {
       </form>}
       <GuestEventAssignments weddingId={weddingId} guests={guests} families={families} events={events.map(({ id, title }) => ({ id, title }))} />
       <hr className={styles.divider} />
-      <h3>Prepare an invitation</h3>
+      <h3>Create a guest invitation</h3>
+      <p>Choose who to invite and which events they can respond to. An Admin must approve the invitation before a share link is created.</p>
       {!events.length && <p className={styles.notice}>Publish the wedding website and at least one wedding event before preparing invitations.</p>}
       <form className={styles.editorForm} onSubmit={prepareInvitation}>
-        <label>Recipient type<select value={recipientType} onChange={(e) => { setRecipientType(e.target.value as "GUEST" | "FAMILY"); setRecipientId(""); }}><option value="GUEST">Individual guest</option><option value="FAMILY">Family group</option></select></label>
-        <label>Recipient<select value={recipientId} onChange={(e) => setRecipientId(e.target.value)} required><option value="">Choose recipient</option>{(recipientType === "GUEST" ? guests : families).map((recipient) => <option key={recipient._id} value={recipient._id}>{"fullName" in recipient ? recipient.fullName : recipient.familyName}</option>)}</select></label>
+        <label>Who is this invitation for?<select value={recipientType} onChange={(e) => { setRecipientType(e.target.value as "GUEST" | "FAMILY"); setRecipientId(""); }}><option value="GUEST">Individual guest</option><option value="FAMILY">Family group</option></select></label>
+        <label>{recipientType === "GUEST" ? "Guest" : "Family group"}<select value={recipientId} onChange={(e) => setRecipientId(e.target.value)} required><option value="">{recipientType === "GUEST" ? "Choose a guest" : "Choose a family"}</option>{(recipientType === "GUEST" ? guests : families).map((recipient) => <option key={recipient._id} value={recipient._id}>{"fullName" in recipient ? recipient.fullName : recipient.familyName}</option>)}</select></label>
         <fieldset className={styles.sectionEditor}><legend>Invited events</legend>
           {events.map((event) => <label key={event.id}><input type="checkbox" checked={eventIds.includes(event.id)} onChange={(e) => setEventIds((current) => e.target.checked ? [...current, event.id] : current.filter((id) => id !== event.id))} /> {event.title} · {event.dateLabel}</label>)}
         </fieldset>
-        <button className={styles.primary} disabled={saving || !events.length || !recipientId || !eventIds.length} type="submit">Prepare for approval</button>
+        <button className={styles.primary} disabled={saving || !events.length || !recipientId || !eventIds.length} type="submit">Create for Admin approval</button>
       </form>
       <hr className={styles.divider} />
       <h3>Invitation approvals</h3>

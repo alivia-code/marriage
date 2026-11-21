@@ -34,12 +34,13 @@ export function RsvpDashboard({ weddingId }: { weddingId: string }) {
     <p>Counts cover current, approved invitations and individual guest responses for each invited event.</p>
     {error && <p className={styles.error} role="alert">{error}<button className={styles.secondary} type="button" onClick={() => void load()}>Retry</button></p>}
     {busy ? <p role="status">Loading RSVP responses…</p> : summary && <>
-      <div className={styles.grid} aria-live="polite">
-        <p className={styles.notice}>Invited guests<strong>{summary.invitedGuests}</strong></p>
-        <p className={styles.success}>Accepted responses<strong>{summary.accepted}</strong></p>
-        <p className={styles.notice}>Declined responses<strong>{summary.declined}</strong></p>
-        <p className={styles.notice}>Pending responses<strong>{summary.pending}</strong></p>
-      </div>
+      <dl className={styles.rsvpTotals} aria-live="polite">
+        <div><dt>Invited guests</dt><dd>{summary.invitedGuests}</dd></div>
+        <div><dt>Accepted</dt><dd>{summary.accepted}</dd></div>
+        <div><dt>Declined</dt><dd>{summary.declined}</dd></div>
+        <div><dt>Pending</dt><dd>{summary.pending}</dd></div>
+      </dl>
+      <p>Response totals count each guest’s choice for each event.</p>
       <h3>By event</h3>
       {summary.events.length ? <div className={styles.tableWrap}><table><thead><tr><th scope="col">Event</th><th scope="col">Invited</th><th scope="col">Accepted</th><th scope="col">Declined</th><th scope="col">Pending</th></tr></thead><tbody>{summary.events.map((event) => <tr key={event.eventId}><th scope="row">{event.title}</th><td>{event.invited}</td><td>{event.accepted}</td><td>{event.declined}</td><td>{event.pending}</td></tr>)}</tbody></table></div> : <p>Publish wedding events and approve invitations to see RSVP totals.</p>}
       <h3>Individual responses</h3>

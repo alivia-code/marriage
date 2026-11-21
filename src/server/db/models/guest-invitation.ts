@@ -12,6 +12,7 @@ const guestInvitationSchema = new Schema({
   approvedBy: { type: Schema.Types.ObjectId, ref: "Account" },
   approvedAt: { type: Date },
   sentAt: { type: Date },
+  rsvpSubmittedAt: { type: Date },
   revokedAt: { type: Date },
 }, { timestamps: true, collection: "invitations" });
 guestInvitationSchema.index({ weddingId: 1, status: 1, createdAt: -1 });

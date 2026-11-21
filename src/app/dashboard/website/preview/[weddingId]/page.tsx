@@ -36,6 +36,9 @@ export default async function WeddingWebsitePreview({ params }: { params: Promis
     <div style={{ position: "fixed", zIndex: 100, top: 0, left: 0, right: 0, padding: ".65rem 1rem", background: "#331a21", color: "white", textAlign: "center", fontSize: ".8rem" }}>
       Private draft preview · This version is not public.
     </div>
-    <div style={{ paddingTop: "2.5rem" }}><PublicWeddingHomepage wedding={content.data} templateId={template.data} /></div>
+    <div style={{ paddingTop: "2.5rem" }}><PublicWeddingHomepage wedding={content.data} templateId={template.data} storyPhotoUrl={(src) => {
+      const uploadedPhoto = /^\/api\/v1\/public\/weddings\/[a-z0-9-]+\/gallery\/([a-f\d]{24})$/i.exec(src);
+      return uploadedPhoto ? `/api/v1/weddings/${weddingId}/gallery/uploads/${uploadedPhoto[1]}/image` : src;
+    }} /></div>
   </>;
 }

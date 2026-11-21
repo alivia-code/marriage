@@ -38,6 +38,8 @@ export function DashboardClient() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
+  const [publicationRevision, setPublicationRevision] = useState(0);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -51,12 +53,13 @@ export function DashboardClient() {
       }
       const result = await api<{ wedding: WeddingSummary | null }>("/api/v1/weddings");
       setWedding(result.wedding);
+      setWorkspaceLoaded(true);
       if (result.wedding) {
         const website = await api<{ draft: Draft }>(`/api/v1/weddings/${result.wedding.id}/website/draft`);
         setDraft(website.draft);
       }
     } catch (cause) {
-      if (cause instanceof Error && /authentication|required/i.test(cause.message)) router.replace("/login");
+      if (cause instanceof Error && /authentication is required/i.test(cause.message)) router.replace("/login");
       else setError(cause instanceof Error ? cause.message : "Unable to load the dashboard.");
     } finally {
       setBusy(false);
@@ -69,7 +72,7 @@ export function DashboardClient() {
     setSaving(true);
     try {
       await api("/api/v1/auth/logout", { method: "POST" });
-      router.replace("/login");
+      router.replace("/");
       router.refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not sign out."); }
     finally { setSaving(false); }
@@ -116,6 +119,7 @@ export function DashboardClient() {
     setSaving(true); setError(""); setMessage("");
     try {
       const result = await api<{ version: number }>(`/api/v1/weddings/${wedding.id}/website/publish`, { method: "POST" });
+      setPublicationRevision((revision) => revision + 1);
       setWedding({ ...wedding, websiteVisibility: "PUBLIC" });
       setMessage(`Published version ${result.version}. It is live at /w/${wedding.slug}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Website could not be published."); }
@@ -151,20 +155,29 @@ export function DashboardClient() {
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
 
-      {!wedding && <section className={styles.panel} aria-labelledby="create-wedding-title">
+      {!wedding && workspaceLoaded && <section className={styles.panel} aria-labelledby="create-wedding-title">
         <h1 id="create-wedding-title">Set up your wedding</h1>
         <p>Create your workspace. The public website remains hidden until you publish a version.</p>
         <form className={styles.editorForm} onSubmit={createWedding}>
-          <label>Wedding title<input name="weddingTitle" required maxLength={160} placeholder="Riya & Aarav" /></label>
-          <div className={styles.grid}>
-            <label>Bride&apos;s name<input name="brideName" required maxLength={120} /></label>
-            <label>Groom&apos;s name<input name="groomName" required maxLength={120} /></label>
-            <label>Wedding date<input name="weddingDate" type="date" /></label>
-            <label>Venue<input name="venue" maxLength={200} /></label>
-            <label>City<input name="city" maxLength={100} /></label>
-            <label>State<input name="state" maxLength={100} /></label>
-            <label>Country<input name="country" defaultValue="India" maxLength={100} /></label>
-          </div>
+          <fieldset className={styles.sectionEditor}>
+            <legend>Couple and wedding details</legend>
+            <div className={styles.grid}>
+              <label>Bride&apos;s name (required)<input name="brideName" required maxLength={120} placeholder="Riya Sharma" /></label>
+              <label>Groom&apos;s name (required)<input name="groomName" required maxLength={120} placeholder="Aarav Kapoor" /></label>
+            </div>
+            <label>Workspace title (required)<input name="weddingTitle" required maxLength={160} placeholder="Riya & Aarav's Wedding" /></label>
+          </fieldset>
+          <fieldset className={styles.sectionEditor}>
+            <legend>Date and location</legend>
+            <p>All fields in this section are optional. You can fill them in later.</p>
+            <div className={styles.grid}>
+              <label>Wedding date<input name="weddingDate" type="date" /></label>
+              <label>Venue<input name="venue" maxLength={200} placeholder="Lake Palace" /></label>
+              <label>City<input name="city" maxLength={100} placeholder="Udaipur" /></label>
+              <label>State or region<input name="state" maxLength={100} placeholder="Rajasthan" /></label>
+              <label>Country<input name="country" defaultValue="India" maxLength={100} /></label>
+            </div>
+          </fieldset>
           <button className={styles.primary} disabled={saving} type="submit">{saving ? "Creating…" : "Create wedding workspace"}</button>
         </form>
       </section>}
@@ -213,9 +226,21 @@ export function DashboardClient() {
                 </div>
                 <label>Story<textarea value={story.copy} onChange={(e) => updateContent("story", draft.content.story.map((s, i) => i === index ? { ...s, copy: e.target.value } : s))} /></label>
                 <label>Short note<input value={story.note} onChange={(e) => updateContent("story", draft.content.story.map((s, i) => i === index ? { ...s, note: e.target.value } : s))} /></label>
+                <label>Chapter photograph (optional)
+                  <select value={draft.content.gallery.some((photo) => photo.src === story.photoSrc) ? story.photoSrc : ""} onChange={(e) => updateContent("story", draft.content.story.map((chapter, i) => i === index ? { ...chapter, photoSrc: e.target.value || undefined } : chapter))}>
+                    <option value="">No photograph</option>
+                    {draft.content.gallery.map((photo) => <option key={photo.src} value={photo.src}>{photo.title || photo.alt}</option>)}
+                  </select>
+                </label>
+                {draft.content.gallery.filter((photo) => photo.src === story.photoSrc).slice(0, 1).map((photo) => {
+                  const uploadId = photo.src.startsWith(`/api/v1/public/weddings/${wedding.slug}/gallery/`) ? photo.src.split("/").at(-1) : null;
+                  // eslint-disable-next-line @next/next/no-img-element
+                  return <img key={photo.src} className={styles.chapterPhoto} alt={photo.alt} src={uploadId ? `/api/v1/weddings/${wedding.id}/gallery/uploads/${uploadId}/image` : photo.src} />;
+                })}
                 <button className={styles.danger} type="button" onClick={() => updateContent("story", draft.content.story.filter((_, i) => i !== index))}>Remove chapter</button>
               </div>)}
               <button className={styles.secondary} type="button" onClick={() => updateContent("story", [...draft.content.story, { date: "", place: "", title: "New chapter", copy: "", note: "" }])}>Add story chapter</button>
+              <p>To use an uploaded photo here, approve it in Private gallery and add it to the website draft. Save the draft to preview it, then publish when ready.</p>
             </fieldset>
 
             <fieldset className={styles.sectionEditor}><legend>Wedding events</legend>
@@ -268,10 +293,10 @@ export function DashboardClient() {
             </div>
           </div>
         </section>
-        <GuestManager weddingId={wedding.id} />
-        <RsvpDashboard weddingId={wedding.id} />
+        <GuestManager weddingId={wedding.id} publicationRevision={publicationRevision} />
+        <RsvpDashboard key={publicationRevision} weddingId={wedding.id} />
         <PartnerAdminManager weddingId={wedding.id} />
-        <GalleryManager weddingId={wedding.id} slug={wedding.slug} events={draft.content.events.map((event) => ({ id: event.id, title: event.title }))} websiteGalleryIds={draft.content.gallery.map((photo) => photo.src.split("/").at(-1) ?? "")} onAddToWebsite={(entry) => updateContent("gallery", [...draft.content.gallery, entry])} />
+        <GalleryManager weddingId={wedding.id} slug={wedding.slug} publicationRevision={publicationRevision} events={draft.content.events.map((event) => ({ id: event.id, title: event.title }))} websiteGalleryIds={draft.content.gallery.map((photo) => photo.src.split("/").at(-1) ?? "")} onAddToWebsite={(entry) => updateContent("gallery", [...draft.content.gallery, entry])} />
       </>}
     </main>
   );

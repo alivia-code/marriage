@@ -2233,3 +2233,7 @@
     transition-duration: 0.01ms !important;
   }
 }
+.storyPhoto { display: block; width: 100%; height: auto; margin-block: .75rem; border-radius: .5rem; }
+.couplePlaylist { margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.couplePlaylist ol { display: grid; gap: .65rem; margin: .75rem 0 0; padding-inline-start: 1.5rem; }
+.couplePlaylist li span { display: block; font-size: .875em; }

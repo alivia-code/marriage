@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Types } from "mongoose";
+import type { ClientSession } from "mongoose";
 import { connectToDatabase } from "@/server/db/mongodb";
 import { GuestModel } from "@/server/db/models/guest";
 import { GuestInvitationModel } from "@/server/db/models/guest-invitation";
@@ -33,6 +34,7 @@ export async function getAuthorizedGuestInvitation(token: string) {
     eventIds: invitation.eventIds,
     weddingSlug: wedding.slug,
     weddingTitle: wedding.weddingTitle,
+    rsvpSubmittedAt: invitation.rsvpSubmittedAt ?? null,
     couple: parsed.data.couple,
     guests: guests.map((guest) => ({ id: guest._id.toString(), fullName: guest.fullName })),
     events,
@@ -45,6 +47,21 @@ export async function getInvitationResponses(invitation: Awaited<ReturnType<type
   const records = await GuestRsvpModel.find({ weddingId: invitation.weddingId, guestId: { $in: invitation.guestIds }, eventId: { $in: activeEventIds } })
     .select("guestId eventId response respondedAt").lean();
   return records.map((record) => ({ guestId: record.guestId.toString(), eventId: record.eventId, response: record.response, respondedAt: record.respondedAt ?? null }));
+}
+
+export async function markInvitationRsvpSaved(weddingId: string, invitationId: string, token: string, session: ClientSession) {
+  const invitation = await GuestInvitationModel.findOneAndUpdate(
+    {
+      _id: invitationId,
+      weddingId,
+      tokenHash: hashInvitationToken(token),
+      status: { $in: ["APPROVED", "SENT"] },
+      expiresAt: { $gt: new Date() },
+    },
+    { $set: { rsvpSubmittedAt: new Date() } },
+    { new: true, session },
+  ).select("_id").lean();
+  if (!invitation) throw new ApiError({ code: "INVITATION_NOT_FOUND", message: "Invitation not found.", status: 404 });
 }
 
 export function invitationTokenHash(token: string) {

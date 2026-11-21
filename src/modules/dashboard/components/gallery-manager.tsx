@@ -16,7 +16,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return result.data;
 }
 
-export function GalleryManager({ weddingId, slug, events, websiteGalleryIds, onAddToWebsite }: { weddingId: string; slug: string; events: EventOption[]; websiteGalleryIds: string[]; onAddToWebsite: (entry: { src: string; alt: string; title: string; caption: string }) => void }) {
+export function GalleryManager({ weddingId, slug, events, websiteGalleryIds, onAddToWebsite, publicationRevision }: { weddingId: string; slug: string; events: EventOption[]; websiteGalleryIds: string[]; onAddToWebsite: (entry: { src: string; alt: string; title: string; caption: string }) => void; publicationRevision: number }) {
   const base = `/api/v1/weddings/${weddingId}/gallery`;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -28,8 +28,8 @@ export function GalleryManager({ weddingId, slug, events, websiteGalleryIds, onA
   const [message, setMessage] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [eventId, setEventId] = useState("");
-  const [canUpload, setCanUpload] = useState(true);
-  const [canView, setCanView] = useState(true);
+  const [canUpload, setCanUpload] = useState(false);
+  const [canView, setCanView] = useState(false);
 
   const refresh = useCallback(async () => {
     setBusy(true); setError("");
@@ -45,7 +45,7 @@ export function GalleryManager({ weddingId, slug, events, websiteGalleryIds, onA
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Gallery could not be loaded."); }
     finally { setBusy(false); }
   }, [base, weddingId]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh, publicationRevision]);
 
   async function saveSettings(next: Settings) {
     setSaving(true); setError(""); setMessage("");
@@ -97,10 +97,12 @@ export function GalleryManager({ weddingId, slug, events, websiteGalleryIds, onA
       <p className={styles.notice}>Every upload is reviewed by an Admin before any guest or public website can see it.</p>
     </div>
     <fieldset className={styles.sectionEditor}><legend>Create a secure gallery link</legend>
+      <p>Choose an event album or leave it on all published events for a wedding-wide link. Upload and view permissions are separate. Select only what guests need.</p>
       {publishedEvents.length > 0 && <label>Event album<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value="">All published events</option>{publishedEvents.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}</select></label>}
       <label><span><input type="checkbox" checked={canUpload} onChange={(e) => setCanUpload(e.target.checked)} /> Guest may upload photos</span></label>
       <label><span><input type="checkbox" checked={canView} onChange={(e) => setCanView(e.target.checked)} /> Guest may view approved photos</span></label>
-      <button className={styles.secondary} type="button" disabled={saving || (!canUpload && !canView)} onClick={() => void createLink()}>Create 30-day link</button>
+      <button className={styles.secondary} type="button" disabled={saving || !settings.enabled || (canUpload && !settings.uploadsAllowed) || (!canUpload && !canView)} onClick={() => void createLink()}>Create 30-day link</button>
+      {!settings.enabled ? <p>Enable private gallery access to share a link.</p> : canUpload && !settings.uploadsAllowed && <p>Enable guest uploads or remove upload permission from this link.</p>}
     </fieldset>
     <fieldset className={styles.sectionEditor}><legend>Uploaded photos</legend>
       {uploads.length === 0 ? <p>No photos have been uploaded.</p> : <div className={styles.editorForm}>{uploads.map((upload) => <article className={styles.sectionEditor} key={upload.id}>

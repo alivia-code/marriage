@@ -18,9 +18,11 @@ export function GuestRsvpForm({ token, guests, events }: { token: string; guests
   useEffect(() => {
     let active = true;
     void fetch(`/api/v1/guest/invitation/${token}/rsvp`).then(async (response) => {
-      const result = await response.json() as { success: boolean; message?: string; data?: { responses: Rsvp[] } };
+      const result = await response.json() as { success: boolean; message?: string; data?: { responses: Rsvp[]; locked: boolean } };
       if (!response.ok || !result.success || !result.data) throw new Error(result.message ?? "Could not load RSVP choices.");
-      if (active) setResponses(Object.fromEntries(result.data.responses.map((item) => [keyFor(item.guestId, item.eventId), item.response])));
+      if (active) {
+        setResponses(Object.fromEntries(result.data.responses.map((item) => [keyFor(item.guestId, item.eventId), item.response])));
+      }
     }).catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load RSVP choices."); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
@@ -33,15 +35,15 @@ export function GuestRsvpForm({ token, guests, events }: { token: string; guests
       const [guestId, eventId] = key.split(":");
       return { guestId, eventId, response };
     });
-    if (!submitted.length) { setError("Choose a response for at least one event before submitting."); return; }
+    if (!submitted.length) { setError("Choose Accept or Decline for at least one event."); return; }
     setSaving(true); setError(""); setMessage("");
     try {
       const result = await fetch(`/api/v1/guest/invitation/${token}/rsvp`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ responses: submitted }),
       });
-      const payload = await result.json() as { success: boolean; message?: string };
+      const payload = await result.json() as { success: boolean; message?: string; data?: { locked: boolean } };
       if (!result.ok || !payload.success) throw new Error(payload.message ?? "Your RSVP could not be saved.");
-      setMessage("Your responses have been saved.");
+      setMessage("Your RSVP was saved. You can return to this invitation to update your choices.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Your RSVP could not be saved."); }
     finally { setSaving(false); }
   }
@@ -64,6 +66,6 @@ export function GuestRsvpForm({ token, guests, events }: { token: string; guests
     </fieldset>)}
     {error && <p className={styles.unavailableNote} role="alert">{error}</p>}
     {message && <p className={styles.unavailableNote} role="status">{message}</p>}
-    <button className={styles.primaryButton} disabled={saving || !events.length || !guests.length} type="submit">{saving ? "Saving…" : "Save RSVP"}</button>
+    <button className={styles.primaryButton} disabled={saving || !Object.keys(responses).length} type="submit">{saving ? "Saving…" : "Save RSVP"}</button>
   </form>;
 }

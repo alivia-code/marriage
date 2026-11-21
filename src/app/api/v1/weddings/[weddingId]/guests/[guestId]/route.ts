@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Types } from "mongoose";
 import { z } from "zod";
+import { weddingSideSchema } from "@/modules/guests/domain/wedding-side";
 import { assertSameOrigin } from "@/server/auth/session";
 import { GuestModel } from "@/server/db/models/guest";
 import { FamilyGroupModel } from "@/server/db/models/family-group";
@@ -9,6 +10,7 @@ import { readJson } from "@/server/http/read-json";
 import { requireWeddingAdmin } from "@/modules/website/services/website-access";
 
 const guestPatchSchema = z.object({
+  side: weddingSideSchema.nullable().optional(),
   fullName: z.string().trim().min(1).max(120).optional(),
   phoneNumber: z.union([z.string().trim().regex(/^\+[1-9]\d{7,14}$/), z.literal("")]).optional(),
   email: z.union([z.string().trim().email().max(254), z.literal("")]).optional(),
@@ -26,7 +28,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (input.familyGroupId && !(await FamilyGroupModel.exists({ _id: input.familyGroupId, weddingId }))) throw new ApiError({ code: "FAMILY_NOT_FOUND", message: "Family group not found.", status: 404 });
     const set: Record<string, unknown> = {};
     const unset: Record<string, 1> = {};
-    for (const key of ["fullName", "notes"] as const) if (input[key] !== undefined) set[key] = input[key];
+    for (const key of ["fullName", "notes", "side"] as const) if (input[key] !== undefined) set[key] = input[key];
     for (const key of ["phoneNumber", "email"] as const) {
       if (input[key] === undefined) continue;
       if (input[key]) set[key] = input[key];
@@ -37,7 +39,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       else unset.familyGroupId = 1;
     }
     const update = { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) };
-    const guest = await GuestModel.findOneAndUpdate({ _id: guestId, weddingId, status: "ACTIVE" }, update, { new: true, runValidators: true }).select("fullName phoneNumber email familyGroupId notes").lean();
+    const guest = await GuestModel.findOneAndUpdate({ _id: guestId, weddingId, status: "ACTIVE" }, update, { new: true, runValidators: true }).select("fullName phoneNumber email familyGroupId notes side").lean();
     if (!guest) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
     return NextResponse.json({ success: true, message: "Guest updated", data: { guest: { ...guest, _id: guest._id.toString(), familyGroupId: guest.familyGroupId?.toString() } } });
   } catch (error) { return errorResponse(error); }

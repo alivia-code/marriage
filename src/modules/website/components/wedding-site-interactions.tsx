@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import type { WebsiteContent, WeddingEvent, WeddingImage } from "../website-content";
+import { getWeddingMonogram } from "../wedding-monogram";
 import styles from "../styles/public-wedding-homepage.module.css";
 
 type Theme = "editorial-romance" | "modern-classic" | "indian-contemporary" | "intimate-celebration";
@@ -375,12 +376,6 @@ export function AddToCalendarLink({ event, couple }: { event: WeddingEvent; coup
       <span className="material-symbols-outlined" aria-hidden="true">calendar_month</span> Add to Calendar
     </a>
   );
-}
-
-export function getWeddingMonogram(content: WebsiteContent) {
-  const first = content.bride.trim().split(/\s+/)[0]?.[0] ?? "";
-  const second = content.groom.trim().split(/\s+/)[0]?.[0] ?? "";
-  return `${first}${second}`.toLocaleUpperCase() || "♥";
 }
 
 export function CopyConciergeButton({ phone }: { phone: string }) {

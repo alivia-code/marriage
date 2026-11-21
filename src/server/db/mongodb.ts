@@ -40,15 +40,22 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   if (!cache.promise) {
     cache.promise = mongoose.connect(env.MONGODB_URI, {
       bufferCommands: false,
+      // The local Windows network resolves Atlas successfully but its default address path fails TLS.
+      family: 4,
+      serverSelectionTimeoutMS: 10_000,
     });
   }
 
   try {
     cache.connection = await cache.promise;
     return cache.connection;
-  } catch (error) {
+  } catch {
     cache.promise = null;
-    throw error;
+    throw new ApiError({
+      code: "DATABASE_UNAVAILABLE",
+      message: "The database connection is temporarily unavailable. Please try again shortly.",
+      status: 503,
+    });
   }
 }
 

@@ -22,7 +22,9 @@
   box-shadow: 0 1rem 3rem rgb(51 26 33 / 8%);
 }
 
-.authCard { max-width: 31rem; }
+.authCard { position: relative; max-width: 31rem; }
+.authClose { position: absolute; top: .85rem; right: .85rem; display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid #d8c1c4; border-radius: 50%; color: #58192a; font-size: 1.35rem; line-height: 1; text-decoration: none; }
+.authClose:hover { border-color: #742f40; background: #742f40; color: #fffdf9; }
 .authCard h1,
 .panel h1,
 .panel h2 { margin: 0 0 .5rem; font-family: Georgia, serif; font-weight: 500; }
@@ -60,7 +62,14 @@
 .dashboardHeader p { margin: .2rem 0 0; color: #6e5359; }
 .panel { margin-bottom: 1.25rem; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.sectionEditor { margin-top: 1rem; padding: 1rem; border: 1px solid #eadde0; }
+.sectionEditor { min-inline-size: 0; margin-top: 1rem; padding: 1rem; border: 1px solid #eadde0; border-radius: .5rem; }
+.sectionEditor legend { padding-inline: .35rem; color: #58192a; font-weight: 700; }
+.sectionEditor .grid + label { margin-top: 1rem; }
+.chapterPhoto { display: block; width: min(100%, 20rem); height: auto; margin-block: .75rem; border-radius: .5rem; }
+.rsvpTotals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .65rem; }
+.rsvpTotals div { padding: .85rem; border: 1px solid #eadde0; border-radius: .5rem; background: #faf1ee; }
+.rsvpTotals dt { color: #6e5359; font-size: .85rem; }
+.rsvpTotals dd { margin: .3rem 0 0; color: #58192a; font-size: 1.75rem; font-family: Georgia, serif; }
 .sectionEditor h3 { margin: 0 0 .75rem; color: #58192a; font-family: Georgia, serif; }
 .sectionEditor + .sectionEditor { margin-top: .75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }

@@ -1,0 +1,97 @@
+# Project Status
+
+Last updated: 2026-11-19
+
+This file is the running progress log for Make My Marriage. Add a concise entry whenever a major feature is completed. Preserve earlier entries and record validation and follow-up work where relevant.
+
+## Completed Milestones
+
+### 1. Initial project scaffold
+
+- Status: Complete
+- Commit: `29ad7d4` — Initial Next.js scaffold
+- Delivered:
+  - Next.js application structure with TypeScript and App Router.
+  - Initial styling and landing-page shell.
+  - Health endpoint and MongoDB connection foundation.
+  - ESLint, TypeScript, and production build scripts.
+  - Product, system, API, and database design documents preserved under `docs/`.
+- Follow-up: Continue implementing features within the modular-monolith boundaries defined in `AGENTS.md`.
+
+### 2. Wedding platform and homepage implementation
+
+- Status: Complete for the current implementation milestone
+- Commit: `b63d8f9` — Complete initial wedding platform implementation
+- Delivered:
+  - Public wedding homepage with editable draft content, templates, events, venue information, stories, songs, gallery selection, publishing, and hide controls.
+  - Account registration, login, logout, Google OAuth flow, sessions, password recovery, and profile completion.
+  - Wedding administration, partner invitations, guest and family management, event eligibility, invitations, RSVP handling, and RSVP summaries.
+  - Private gallery links, moderated uploads, R2-backed image storage, and optional public gallery publishing.
+  - Resend email integration and environment validation for external services.
+  - Automated tests for password hashing, event eligibility, and website content validation.
+- Validation: Tests, linting, type-checking, and production build passed before the commit was pushed to `origin/dev`.
+- Follow-up: Configure production environment secrets and external service credentials outside Git before deployment; validate the deployed flows end to end.
+
+### 3. One-time guest RSVP submission
+
+- Status: Complete
+- Date: 2026-11-19
+- Delivered:
+  - RSVP submission is locked atomically on the server after the first successful submission.
+  - Guests must answer every invited guest and event before the submission can be locked.
+  - Repeat submissions return a conflict and cannot alter saved responses.
+  - The invitation homepage displays the submitted-and-locked state to guests.
+- Follow-up: Add end-to-end tests against a test MongoDB deployment before production launch.
+
+### 4. Public marketing landing page
+
+- Status: Complete for the current implementation milestone
+- Date: 2026-11-19
+- Delivered:
+  - Responsive Stitch-inspired public landing page at `/`.
+  - Product introduction, feature overview, workflow steps, visual preview, final CTA, and footer navigation.
+  - Real links into the existing sign-in, sign-up, and Google OAuth flows.
+  - Mobile-friendly layout and accessible section navigation without changing dashboard or couple-site routes.
+- Validation: Tests, linting, and type-checking passed; production build compiled successfully.
+- Follow-up: Inspect the page in a browser at desktop, tablet, and mobile widths before deployment.
+
+### 5. MongoDB Atlas connectivity repair
+
+- Status: Complete for local development
+- Date: 2026-11-19
+- Delivered:
+  - Diagnosed the failed default address-selection path between local Windows networking and MongoDB Atlas.
+  - Configured the Mongoose connection to use IPv4 while retaining Atlas TLS verification.
+  - Confirmed a read-only MongoDB ping to the `makemymarriage` database and a healthy application database endpoint.
+- Validation: Health endpoint returned HTTP 200 with database status `connected`; tests, linting, type-checking, and production build passed.
+- Follow-up: Verify registration, login, session persistence, and logout with an approved test account before production deployment.
+
+### 6. Authentication and workspace browser test
+
+- Status: Partially complete
+- Date: 2026-11-20
+- Delivered:
+  - Added explicit server-side database-unavailable handling with a bounded connection-selection timeout.
+  - Confirmed browser registration, automatic session creation, dashboard navigation, wedding setup, draft saving, website publishing, and guest creation using an isolated test profile.
+  - Confirmed homepage Sign In and Sign Up navigation, authentication-page close navigation, and browser-side form validation.
+- Validation: Browser registration returned HTTP 201 and authenticated account lookup returned HTTP 200; automated tests, linting, type-checking, and production build passed.
+- Follow-up: Restore stable MongoDB Atlas network access, then complete browser checks for sign-in, logout, invitation approval, guest RSVP submission, song voting, gallery links, and venue/location updates.
+
+### 7. Existing dashboard and wedding website stabilization
+
+- Date: 2026-11-21
+- Delivered: Shared server-compatible wedding monogram, invitation access independent of public visibility, grouped onboarding, clearer invitation and gallery controls, and bride/groom side classification.
+- Delivered: Editable event-wise RSVPs, clearer RSVP totals, refreshed publication-dependent dashboard panels, and optional story photos from the existing approved gallery workflow.
+- Validation: Lint, type checking, 12 tests, and production build passed. Brave smoke checks at 1280px and 390px covered the homepage, sign-in, and registration. The registration close link returned to the homepage. A read-only Atlas connection probe reproduced a TLS handshake failure.
+- Follow-up: Verify published and draft rendering, onboarding persistence, RSVP updates, partner access, and R2 gallery/story photos using the existing test workspace once Atlas access is stable. Common and event gallery QR generation remains outstanding.
+
+### 8. Final stabilization before the Stitch dashboard
+
+- Delivered: Saved couple playlists now render in draft previews and published wedding sites. Mobile homepage headers retain both auth actions, and registration identifies a password mismatch beside the confirmation field.
+- Validation: Lint, type checking, all 12 tests, and production build passed. Chromium checks covered playlist draft and publication separation, anonymous mobile refresh, header access at 320px and 390px, and password feedback with retained values.
+- Regression checks: Verified guest song voting, partner Admin acceptance, invitation and gallery link revocation, public site hide and restore, and soft archiving on isolated QA records. Atlas confirmed playlist, vote, membership, and archive state.
+- Follow-up: Manager role verification requires a supported Manager fixture. R2 credentials are needed for live story-photo and gallery upload checks. Google OAuth and Resend remain unconfigured locally.
+
+## Upcoming Milestones
+
+Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

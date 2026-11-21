@@ -26,6 +26,8 @@
 ## Working practices
 
 - Preserve the approved Word documents under `docs/`.
+- Maintain `docs/PROJECT_STATUS.md` as the project progress log. Update it whenever a major feature is completed, recording the feature, user-facing scope, implementation areas, validation performed, and any known follow-up work.
+- Keep project-status entries concise and append new milestones without rewriting completed history.
 - Add files only when the feature that owns them is being implemented.
 - Do not add a dependency without a concrete requirement.
 - Run linting, type-checking, and production builds after changes when Node.js is available.

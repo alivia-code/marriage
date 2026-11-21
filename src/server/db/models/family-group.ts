@@ -1,7 +1,9 @@
 import { model, models, Schema, type InferSchemaType, type Model } from "mongoose";
+import { weddingSides } from "@/modules/guests/domain/wedding-side";
 
 const familyGroupSchema = new Schema({
   weddingId: { type: Schema.Types.ObjectId, ref: "Wedding", required: true },
+  side: { type: String, enum: weddingSides, default: null },
   familyName: { type: String, required: true, trim: true, maxlength: 160 },
   notes: { type: String, trim: true, maxlength: 1000 },
 }, { timestamps: true, collection: "familyGroups" });
