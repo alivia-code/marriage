@@ -172,7 +172,7 @@ export function GuestManager({ weddingId, publicationRevision }: { weddingId: st
     {error && <p className={styles.error} role="alert">{error}</p>}{message && <p className={styles.success} role="status">{message}</p>}
     {busy ? <p role="status">Loading guest records…</p> : <>
       <div className={styles.grid}>
-        <form className={styles.editorForm} onSubmit={addGuest}>
+        <form id="add-guest" className={styles.editorForm} onSubmit={addGuest}>
           <h3>Add an individual guest</h3>
           <WeddingSideField />
           <label>Full name<input name="fullName" required maxLength={120} /></label>
@@ -214,7 +214,7 @@ export function GuestManager({ weddingId, publicationRevision }: { weddingId: st
       </form>}
       <GuestEventAssignments weddingId={weddingId} guests={guests} families={families} events={events.map(({ id, title }) => ({ id, title }))} />
       <hr className={styles.divider} />
-      <h3>Create a guest invitation</h3>
+      <h3 id="invitations">Create a guest invitation</h3>
       <p>Choose who to invite and which events they can respond to. An Admin must approve the invitation before a share link is created.</p>
       {!events.length && <p className={styles.notice}>Publish the wedding website and at least one wedding event before preparing invitations.</p>}
       <form className={styles.editorForm} onSubmit={prepareInvitation}>

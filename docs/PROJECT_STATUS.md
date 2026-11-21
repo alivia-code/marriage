@@ -92,6 +92,13 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Regression checks: Verified guest song voting, partner Admin acceptance, invitation and gallery link revocation, public site hide and restore, and soft archiving on isolated QA records. Atlas confirmed playlist, vote, membership, and archive state.
 - Follow-up: Manager role verification requires a supported Manager fixture. R2 credentials are needed for live story-photo and gallery upload checks. Google OAuth and Resend remain unconfigured locally.
 
+### 9. Stitch dashboard Phase 1
+
+- Delivered: Responsive wedding workspace with sidebar navigation, a wedding overview, and shortcuts to existing guest, ceremony, RSVP, website, gallery, and partner workflows.
+- Data: The Admin overview reads wedding-scoped guest, family, invitation, RSVP, event, and gallery counts from MongoDB. Ceremony drafts now accept blank optional details, in line with API validation.
+- Validation: Lint, type checking, all 13 tests, and the production build passed. Chromium verified desktop and mobile navigation, guest and ceremony persistence, sign-out, and denial of anonymous and cross-wedding overview access.
+- Follow-up: Build the deferred planning modules in later phases. Manager capabilities and external-provider workflows retain their existing scope.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

@@ -1,0 +1,89 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import styles from "../styles/workspace.module.css";
+
+const navigation = [
+  ["overview", "grid_view", "Dashboard"],
+  ["events", "celebration", "Events"],
+  ["guests", "groups", "Guests & Families"],
+  ["invitations", "mail", "Invitations"],
+  ["rsvp", "how_to_reg", "RSVP Breakdown"],
+  ["website", "web", "Website Builder"],
+  ["gallery", "photo_library", "Gallery"],
+  ["profile", "settings", "Wedding Details"],
+  ["partner", "group_add", "Partner Access"],
+] as const;
+
+export type WorkspaceSection = typeof navigation[number][0] | "add-guest";
+
+export function useWorkspaceSection(ready: boolean) {
+  const [section, setSection] = useState<WorkspaceSection>("overview");
+  useEffect(() => {
+    const sync = () => {
+      const id = window.location.hash.slice(1);
+      setSection(id === "add-guest" ? id : navigation.find(([key]) => key === id)?.[0] ?? "overview");
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const frame = requestAnimationFrame(() => {
+      if (section === "add-guest" || section === "invitations") document.getElementById(section)?.scrollIntoView({ block: "start" });
+      else window.scrollTo({ top: 0, behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, section]);
+  return section;
+}
+
+export function WorkspaceIcon({ name }: { name: string }) {
+  return <span className={`material-symbols-outlined ${styles.icon}`} aria-hidden="true">{name}</span>;
+}
+
+export function DashboardShell({ section, title, location, admin, preview, publicUrl, signingOut, onSignOut, children }: {
+  section: WorkspaceSection; title: string; location: string; admin: boolean; preview?: string; publicUrl?: string;
+  signingOut: boolean; onSignOut: () => void; children: ReactNode;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const active = section === "add-guest" ? "guests" : section;
+  const label = navigation.find(([id]) => id === active)?.[2] ?? "Dashboard";
+  return <div className={styles.shell}>
+    <a href="#workspace-content" className={styles.skip} onClick={(event) => {
+      event.preventDefault();
+      document.getElementById("workspace-content")?.focus();
+    }}>Skip to content</a>
+    <aside className={styles.sidebar}>
+      <div className={styles.brandRow}>
+        <a href="#overview" className={styles.brand} onClick={() => setMenuOpen(false)}>
+          <span className={styles.mark}>M</span>
+          <span><strong>Make My Marriage</strong><small>Atelier Suite</small></span>
+        </a>
+        {(admin || publicUrl) && <button className={styles.menuButton} type="button" aria-controls="workspace-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          <WorkspaceIcon name={menuOpen ? "close" : "menu"} /> <span>{menuOpen ? "Close menu" : "Menu"}</span>
+        </button>}
+      </div>
+      <nav id="workspace-navigation" aria-label="Wedding workspace" className={styles.navigation} data-open={menuOpen}>
+        {admin && navigation.map(([id, icon, name]) => <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={() => setMenuOpen(false)}><WorkspaceIcon name={icon} />{name}</a>)}
+        {publicUrl && <a href={publicUrl}><WorkspaceIcon name="open_in_new" />Guest Wedding Website</a>}
+      </nav>
+      <div className={styles.sidebarFooter}>
+        <span className={styles.avatar} aria-hidden="true">{title.trim().charAt(0).toUpperCase() || "M"}</span>
+        <div><strong>{title}</strong>{location && <small>{location}</small>}</div>
+      </div>
+    </aside>
+    <div className={styles.viewport}>
+      <header className={styles.bar}>
+        <div className={styles.breadcrumb}><span>Workspace</span><strong>{label}</strong></div>
+        <div className={styles.actions}>
+          {preview && <a className={styles.secondary} href={preview} target="_blank" rel="noreferrer"><WorkspaceIcon name="visibility" /> Preview website</a>}
+          {admin && <a className={styles.primary} href="#add-guest"><WorkspaceIcon name="add" /> Add guest</a>}
+          <button type="button" className={styles.signOut} disabled={signingOut} onClick={onSignOut}>Sign out</button>
+        </div>
+      </header>
+      <main id="workspace-content" tabIndex={-1} className={styles.content}>{children}</main>
+    </div>
+  </div>;
+}

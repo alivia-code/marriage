@@ -8,7 +8,10 @@ import { GalleryManager } from "./gallery-manager";
 import { PartnerAdminManager } from "./partner-admin-manager";
 import { RsvpDashboard } from "./rsvp-dashboard";
 import { WeddingProfileManager } from "./wedding-profile-manager";
+import { DashboardShell, useWorkspaceSection, type WorkspaceSection } from "./dashboard-shell";
+import { DashboardOverview } from "./dashboard-overview";
 import styles from "../styles/dashboard.module.css";
+import workspace from "../styles/workspace.module.css";
 
 type WeddingSummary = {
   id: string;
@@ -40,6 +43,12 @@ export function DashboardClient() {
   const [error, setError] = useState("");
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   const [publicationRevision, setPublicationRevision] = useState(0);
+  const [ceremonyRequested, setCeremonyRequested] = useState(false);
+  const section = useWorkspaceSection(!busy);
+  const [visited, setVisited] = useState<Set<WorkspaceSection>>(() => new Set());
+  useEffect(() => {
+    setVisited((current) => current.has(section) ? current : new Set([...current, section]));
+  }, [section]);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -54,7 +63,7 @@ export function DashboardClient() {
       const result = await api<{ wedding: WeddingSummary | null }>("/api/v1/weddings");
       setWedding(result.wedding);
       setWorkspaceLoaded(true);
-      if (result.wedding) {
+      if (result.wedding?.role === "ADMIN") {
         const website = await api<{ draft: Draft }>(`/api/v1/weddings/${result.wedding.id}/website/draft`);
         setDraft(website.draft);
       }
@@ -143,17 +152,38 @@ export function DashboardClient() {
   const updateInvitation = (key: keyof WebsiteContent["invitation"], value: string) => {
     setDraft((current) => current ? { ...current, content: { ...current.content, invitation: { ...current.content.invitation, [key]: value } } } : current);
   };
+  const addEvent = () => {
+    if (!draft) return;
+    const date = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+    updateContent("events", [...draft.content.events, {
+      id: crypto.randomUUID(), title: "New wedding event", date, dateLabel: date, startTime: "12:00", endTime: "13:00",
+      ceremony: "", venue: draft.content.venue, address: "", description: "", attire: "", note: "", visibility: "PUBLIC",
+    }]);
+    setCeremonyRequested(true);
+  };
+  useEffect(() => {
+    if (section !== "events" || !ceremonyRequested) return;
+    const titles = document.querySelectorAll<HTMLInputElement>("#events input[data-event-title]");
+    const frame = requestAnimationFrame(() => {
+      titles[titles.length - 1]?.focus();
+      setCeremonyRequested(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [section, ceremonyRequested]);
 
   if (busy) return <main className={styles.dashboardPage} aria-live="polite">Loading your wedding workspace…</main>;
 
+  const venue = wedding ? [wedding.location.venue, wedding.location.city, wedding.location.state].filter(Boolean).join(", ") : "";
+  const admin = wedding?.role === "ADMIN" && Boolean(draft);
+  const preview = admin ? `/dashboard/website/preview/${wedding!.id}` : undefined;
+  const publicUrl = wedding?.websiteVisibility === "PUBLIC" ? `/w/${wedding.slug}` : undefined;
   return (
-    <main className={styles.dashboardPage}>
-      <header className={styles.dashboardHeader}>
-        <div><strong>Make My Marriage</strong><p>Wedding workspace{userName ? ` · ${userName}` : ""}</p></div>
-        <button className={styles.secondary} disabled={saving} onClick={() => void logout()} type="button">Sign out</button>
-      </header>
+    <DashboardShell section={section} title={wedding?.weddingTitle ?? (userName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} preview={preview} publicUrl={publicUrl} signingOut={saving} onSignOut={() => void logout()}>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
+      {!workspaceLoaded && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
+      {wedding?.role === "MANAGER" && <section className={styles.panel}><h1>{wedding.weddingTitle}</h1><p>You are signed in as a Manager. Editing tools in this workspace require Admin access.</p>{publicUrl && <a href={publicUrl}>Open guest wedding website</a>}</section>}
+      {wedding?.role === "ADMIN" && !draft && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
 
       {!wedding && workspaceLoaded && <section className={styles.panel} aria-labelledby="create-wedding-title">
         <h1 id="create-wedding-title">Set up your wedding</h1>
@@ -183,17 +213,16 @@ export function DashboardClient() {
       </section>}
 
       {wedding && draft && <>
-        <section className={styles.panel}>
-          <h1>{wedding.weddingTitle}</h1>
-          <p>Website status: <strong>{wedding.websiteVisibility === "PUBLIC" ? "Published" : "Private draft"}</strong> · Role: {wedding.role} · URL: /w/{wedding.slug}</p>
-          {wedding.websiteVisibility === "PUBLIC" && <p><a href={`/w/${wedding.slug}`} target="_blank" rel="noreferrer">Open published website</a></p>}
-          <p><a href={`/dashboard/website/preview/${wedding.id}`} target="_blank" rel="noreferrer">Preview saved draft</a></p>
-        </section>
+        <DashboardOverview weddingId={wedding.id} title={wedding.weddingTitle} weddingDate={wedding.weddingDate} venue={venue} role={wedding.role} active={section === "overview"} onAddEvent={() => { addEvent(); window.location.hash = "events"; }} />
+        <div id="profile" className={workspace.module} hidden={section !== "profile"}>
         <WeddingProfileManager weddingId={wedding.id} profile={{ weddingTitle: wedding.weddingTitle, weddingDate: wedding.weddingDate, location: wedding.location }} onUpdated={(profile) => setWedding((current) => current ? { ...current, weddingTitle: profile.weddingTitle, weddingDate: profile.weddingDate, location: profile.location } : current)} />
-        <section className={styles.panel} aria-labelledby="website-editor-title">
-          <h2 id="website-editor-title">Wedding website draft</h2>
+        </div>
+        <div className={workspace.module} hidden={section !== "website" && section !== "events"}>
+        <section id="website" className={styles.panel} aria-labelledby="website-editor-title">
+          <h2 id="website-editor-title">{section === "events" ? "Wedding events" : "Wedding website draft"}</h2>
+          <p>Website status: <strong>{wedding.websiteVisibility === "PUBLIC" ? "Published" : "Private draft"}</strong></p>
           <p>Edits remain private until you publish. Required fields are validated before saving and publishing.</p>
-          <div className={styles.editorForm}>
+          <div className={`${styles.editorForm} ${section === "events" ? workspace.eventsOnly : ""}`}>
             <label>Website visual style
               <select value={draft.templateId} onChange={(e) => setDraft({ ...draft, templateId: e.target.value as WebsiteTemplateId })}>
                 <option value="EDITORIAL_ROMANCE">Editorial Romance</option>
@@ -243,10 +272,10 @@ export function DashboardClient() {
               <p>To use an uploaded photo here, approve it in Private gallery and add it to the website draft. Save the draft to preview it, then publish when ready.</p>
             </fieldset>
 
-            <fieldset className={styles.sectionEditor}><legend>Wedding events</legend>
+            <fieldset id="events" data-events-editor className={styles.sectionEditor}><legend>Wedding events</legend>
               {draft.content.events.map((event, index) => <div className={styles.sectionEditor} key={event.id}>
                 <div className={styles.grid}>
-                  <label>Event title<input value={event.title} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} /></label>
+                  <label>Event title<input data-event-title value={event.title} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} /></label>
                   <label>Website visibility<select value={event.visibility} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, visibility: e.target.value as "PUBLIC" | "PRIVATE" } : item))}><option value="PUBLIC">Show on public website</option><option value="PRIVATE">Invitation only</option></select></label>
                   <label>Ceremony label<input value={event.ceremony} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, ceremony: e.target.value } : item))} /></label>
                   <label>Date<input type="date" value={event.date} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, date: e.target.value, dateLabel: e.target.value } : item))} /></label>
@@ -260,7 +289,7 @@ export function DashboardClient() {
                 <label>Description<textarea value={event.description} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, description: e.target.value } : item))} /></label>
                 <button className={styles.danger} type="button" onClick={() => updateContent("events", draft.content.events.filter((_, i) => i !== index))}>Remove event</button>
               </div>)}
-              <button className={styles.secondary} type="button" onClick={() => updateContent("events", [...draft.content.events, { id: crypto.randomUUID(), title: "New wedding event", date: new Date().toISOString().slice(0, 10), dateLabel: "", startTime: "12:00", endTime: "13:00", ceremony: "", venue: draft.content.venue, address: "", description: "", attire: "", note: "", visibility: "PUBLIC" }])}>Add event</button>
+              <button className={styles.secondary} type="button" onClick={addEvent}>Add event</button>
             </fieldset>
 
             <fieldset className={styles.sectionEditor}><legend>Venue, RSVP and song information</legend>
@@ -286,18 +315,27 @@ export function DashboardClient() {
               <p>Only approved photos explicitly added here are included when you publish the website.</p>
               {draft.content.gallery.length ? draft.content.gallery.map((photo, index) => <div className={styles.sectionEditor} key={photo.src}><p>{photo.title || `Photo ${index + 1}`}</p><label>Alternative text<input required maxLength={300} value={photo.alt} onChange={(e) => updateContent("gallery", draft.content.gallery.map((item, itemIndex) => itemIndex === index ? { ...item, alt: e.target.value } : item))} /></label><div className={styles.actions}><button className={styles.danger} type="button" onClick={() => updateContent("gallery", draft.content.gallery.filter((_, itemIndex) => itemIndex !== index))}>Remove from website draft</button></div></div>) : <p>No photos are selected for the public website.</p>}
             </fieldset>
-            <div className={styles.actions}>
+            <div className={styles.actions} data-editor-actions>
               <button className={styles.secondary} disabled={saving} onClick={() => void saveDraft()} type="button">{saving ? "Saving…" : "Save draft"}</button>
               <button className={styles.primary} disabled={saving} onClick={() => void publish()} type="button">{saving ? "Working…" : wedding.websiteVisibility === "PUBLIC" ? "Publish new version" : "Publish website"}</button>
               {wedding.websiteVisibility === "PUBLIC" && <button className={styles.danger} disabled={saving} onClick={() => void hideWebsite()} type="button">Hide public website</button>}
             </div>
           </div>
         </section>
-        <GuestManager weddingId={wedding.id} publicationRevision={publicationRevision} />
-        <RsvpDashboard key={publicationRevision} weddingId={wedding.id} />
-        <PartnerAdminManager weddingId={wedding.id} />
-        <GalleryManager weddingId={wedding.id} slug={wedding.slug} publicationRevision={publicationRevision} events={draft.content.events.map((event) => ({ id: event.id, title: event.title }))} websiteGalleryIds={draft.content.gallery.map((photo) => photo.src.split("/").at(-1) ?? "")} onAddToWebsite={(entry) => updateContent("gallery", [...draft.content.gallery, entry])} />
+        </div>
+        <div id="guests" className={workspace.module} hidden={section !== "guests" && section !== "add-guest" && section !== "invitations"}>
+        {(visited.has("guests") || visited.has("add-guest") || visited.has("invitations")) && <GuestManager weddingId={wedding.id} publicationRevision={publicationRevision} />}
+        </div>
+        <div id="rsvp" className={workspace.module} hidden={section !== "rsvp"}>
+        {section === "rsvp" && <RsvpDashboard weddingId={wedding.id} />}
+        </div>
+        <div id="partner" className={workspace.module} hidden={section !== "partner"}>
+        {visited.has("partner") && <PartnerAdminManager weddingId={wedding.id} />}
+        </div>
+        <div id="gallery" className={workspace.module} hidden={section !== "gallery"}>
+        {visited.has("gallery") && <GalleryManager weddingId={wedding.id} slug={wedding.slug} publicationRevision={publicationRevision} events={draft.content.events.map((event) => ({ id: event.id, title: event.title }))} websiteGalleryIds={draft.content.gallery.map((photo) => photo.src.split("/").at(-1) ?? "")} onAddToWebsite={(entry) => updateContent("gallery", [...draft.content.gallery, entry])} />}
+        </div>
       </>}
-    </main>
+    </DashboardShell>
   );
 }
