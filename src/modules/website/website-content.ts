@@ -19,13 +19,14 @@ export const websiteEventSchema = z.object({
   ceremony: text(80), venue: text(200), address: text(300), description: text(1500), attire: text(200), note: text(300),
   visibility: z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC"),
 });
+export const MAX_WEBSITE_EVENTS = 30;
 
 export const websiteContentSchema = z.object({
   couple: text(160).min(1), bride: text(120).min(1), groom: text(120).min(1),
   date: z.iso.date().nullable(), dateLabel: text(80), location: text(160), venue: text(200), heroLine: text(200),
   invitation: z.object({ title: text(160), copy: text(1500), hostLine: text(500), location: text(200) }),
   story: z.array(z.object({ date: text(80), place: text(100), title: text(120).min(1), copy: text(2000), note: text(200), photoSrc: websiteImageUrl.optional() })).max(12),
-  events: z.array(websiteEventSchema).max(30),
+  events: z.array(websiteEventSchema).max(MAX_WEBSITE_EVENTS),
   songs: z.array(z.object({ title: text(160).min(1), film: text(120), suggestedBy: text(120), votes: z.number().int().min(0).max(1_000_000) })).max(100),
   gallery: z.array(z.object({ src: websiteImageUrl, alt: text(300).min(1), title: text(160), caption: text(500) })).max(50),
   venueStory: text(3000), venueAddress: text(500),

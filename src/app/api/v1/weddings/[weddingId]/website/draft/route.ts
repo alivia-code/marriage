@@ -6,12 +6,12 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { assertSameOrigin } from "@/server/auth/session";
 import { requireWeddingAdmin } from "@/modules/website/services/website-access";
-import { websiteContentSchema, websiteTemplateSchema } from "@/modules/website/website-content";
+import { websiteContentSchema, websiteEventSchema, websiteTemplateSchema } from "@/modules/website/website-content";
 import { readJson } from "@/server/http/read-json";
 
 const updateSchema = z.object({
   templateId: websiteTemplateSchema,
-  content: websiteContentSchema,
+  content: websiteContentSchema.partial({ events: true }),
 });
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
@@ -39,6 +39,7 @@ export async function PUT(request: NextRequest, { params }: RouteProps) {
     const { events, ...content } = input.content;
     const mongoSession = await mongoose.startSession();
     let savedAt = new Date();
+    let savedEvents = events;
     try {
       await mongoSession.withTransaction(async () => {
         const draft = await WebsiteDraftModel.findOneAndUpdate(
@@ -47,20 +48,26 @@ export async function PUT(request: NextRequest, { params }: RouteProps) {
           { new: true, runValidators: true, session: mongoSession },
         ).lean();
         if (!draft) throw new ApiError({ code: "DRAFT_NOT_FOUND", message: "Website draft was not found.", status: 404 });
-        await WeddingEventModel.updateMany({ weddingId, isIncludedInDraft: true }, { $set: { isIncludedInDraft: false } }, { session: mongoSession });
-        for (const event of events) {
-          await WeddingEventModel.findOneAndUpdate(
-            { weddingId, eventKey: event.id },
-            { $set: { draftData: event, isIncludedInDraft: true }, $setOnInsert: { weddingId, eventKey: event.id, isPublished: false } },
-            { upsert: true, new: true, runValidators: true, session: mongoSession },
-          );
+        if (events) {
+          await WeddingEventModel.updateMany({ weddingId, isIncludedInDraft: true }, { $set: { isIncludedInDraft: false } }, { session: mongoSession });
+          for (const event of events) {
+            await WeddingEventModel.findOneAndUpdate(
+              { weddingId, eventKey: event.id },
+              { $set: { draftData: event, isIncludedInDraft: true }, $setOnInsert: { weddingId, eventKey: event.id, isPublished: false } },
+              { upsert: true, new: true, runValidators: true, session: mongoSession },
+            );
+          }
+        } else {
+          const records = await WeddingEventModel.find({ weddingId, isIncludedInDraft: true })
+            .sort({ "draftData.date": 1, "draftData.startTime": 1, _id: 1 }).session(mongoSession).lean();
+          savedEvents = websiteEventSchema.array().parse(records.map((event) => event.draftData));
         }
         savedAt = draft.updatedAt;
       });
     } finally {
       await mongoSession.endSession();
     }
-    return NextResponse.json({ success: true, message: "Website draft saved", data: { draft: { templateId: input.templateId, content: input.content, updatedAt: savedAt } } });
+    return NextResponse.json({ success: true, message: "Website draft saved", data: { draft: { templateId: input.templateId, content: { ...content, events: savedEvents }, updatedAt: savedAt } } });
   } catch (error) {
     return errorResponse(error);
   }

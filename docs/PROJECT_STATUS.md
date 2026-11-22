@@ -113,6 +113,12 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Validation: Chromium verified preview and published layout parity at five widths, draft isolation, and guest-facing controls on an isolated QA wedding. Lint, type checking, 13 tests, and the production build passed.
 - Follow-up: Repeat uploaded-photo delivery checks when R2 credentials are available.
 
+### 12. Events & Calendar
+
+- Delivered: Added the Stitch celebration schedule with month navigation, date filtering, and event creation, editing, and deletion. Connected the dashboard shortcut and Website Builder to the calendar.
+- Data: Event changes save directly to the wedding draft. Website edits preserve the schedule, and published events update on republish.
+- Validation: Chromium verified event persistence, desktop and mobile navigation, date filtering, and draft and publication separation on an isolated QA wedding. Concurrent additions respected the existing 30-event limit. Lint, type checking, 13 tests, and the production build passed.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

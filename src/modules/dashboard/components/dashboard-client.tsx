@@ -12,6 +12,7 @@ import { DashboardShell, useWorkspaceSection, type WorkspaceSection } from "./da
 import { WeddingOnboarding } from "./wedding-onboarding";
 import { workspaceApi as api, type WeddingSummary, type WorkspaceAccount } from "../workspace-api";
 import { DashboardOverview } from "./dashboard-overview";
+import { EventsCalendar } from "./events-calendar";
 import styles from "../styles/dashboard.module.css";
 import workspace from "../styles/workspace.module.css";
 
@@ -75,8 +76,10 @@ export function DashboardClient() {
     if (!wedding || !draft) return;
     setSaving(true); setError(""); setMessage("");
     try {
+      const content: Partial<WebsiteContent> = { ...draft.content };
+      delete content.events;
       const result = await api<{ draft: Draft }>(`/api/v1/weddings/${wedding.id}/website/draft`, {
-        method: "PUT", body: JSON.stringify({ templateId: draft.templateId, content: draft.content }),
+        method: "PUT", body: JSON.stringify({ templateId: draft.templateId, content }),
       });
       setDraft(result.draft);
       setMessage("Draft saved. Public visitors will continue to see the last published version.");
@@ -113,25 +116,6 @@ export function DashboardClient() {
   const updateInvitation = (key: keyof WebsiteContent["invitation"], value: string) => {
     setDraft((current) => current ? { ...current, content: { ...current.content, invitation: { ...current.content.invitation, [key]: value } } } : current);
   };
-  const addEvent = () => {
-    if (!draft) return;
-    const date = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
-    updateContent("events", [...draft.content.events, {
-      id: crypto.randomUUID(), title: "New wedding event", date, dateLabel: date, startTime: "12:00", endTime: "13:00",
-      ceremony: "", venue: draft.content.venue, address: "", description: "", attire: "", note: "", visibility: "PUBLIC",
-    }]);
-    setCeremonyRequested(true);
-  };
-  useEffect(() => {
-    if (section !== "events" || !ceremonyRequested) return;
-    const titles = document.querySelectorAll<HTMLInputElement>("#events input[data-event-title]");
-    const frame = requestAnimationFrame(() => {
-      titles[titles.length - 1]?.focus();
-      setCeremonyRequested(false);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [section, ceremonyRequested]);
-
   if (busy) return <main className={styles.dashboardPage} aria-live="polite">Loading your wedding workspace…</main>;
 
   if (!wedding && workspaceLoaded && account) return <WeddingOnboarding account={account} />;
@@ -149,16 +133,19 @@ export function DashboardClient() {
       {wedding?.role === "ADMIN" && !draft && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
 
       {wedding && draft && <>
-        <DashboardOverview weddingId={wedding.id} title={wedding.weddingTitle} weddingDate={wedding.weddingDate} venue={venue} role={wedding.role} active={section === "overview"} onAddEvent={() => { addEvent(); window.location.hash = "events"; }} />
-        <div id="profile" className={workspace.module} hidden={section !== "profile"}>
+        <DashboardOverview weddingId={wedding.id} title={wedding.weddingTitle} weddingDate={wedding.weddingDate} venue={venue} role={wedding.role} active={section === "overview"} onAddEvent={() => { setCeremonyRequested(true); window.location.hash = "events"; }} />
+        {section === "events" && <EventsCalendar weddingId={wedding.id} weddingDate={wedding.weddingDate}
+          defaultVenue={wedding.location.venue || draft.content.venue} openAdd={ceremonyRequested}
+          onAddOpened={() => setCeremonyRequested(false)} onEventsChange={(events) => updateContent("events", events)} />}
+        <div id="profile" className={workspace.module} hidden={section !== "profile" && section !== "venue"}>
         <WeddingProfileManager weddingId={wedding.id} profile={{ weddingTitle: wedding.weddingTitle, weddingDate: wedding.weddingDate, location: wedding.location }} onUpdated={(profile) => setWedding((current) => current ? { ...current, weddingTitle: profile.weddingTitle, weddingDate: profile.weddingDate, location: profile.location } : current)} />
         </div>
-        <div className={workspace.module} hidden={section !== "website" && section !== "events"}>
+        <div className={workspace.module} hidden={section !== "website"}>
         <section id="website" className={styles.panel} aria-labelledby="website-editor-title">
-          <h2 id="website-editor-title">{section === "events" ? "Wedding events" : "Wedding website draft"}</h2>
+          <h2 id="website-editor-title">Wedding website draft</h2>
           <p>Website status: <strong>{wedding.websiteVisibility === "PUBLIC" ? "Published" : "Private draft"}</strong></p>
           <p>Edits remain private until you publish. Required fields are validated before saving and publishing.</p>
-          <div className={`${styles.editorForm} ${section === "events" ? workspace.eventsOnly : ""}`}>
+          <div className={styles.editorForm}>
             <label>Website visual style
               <select value={draft.templateId} onChange={(e) => setDraft({ ...draft, templateId: e.target.value as WebsiteTemplateId })}>
                 <option value="EDITORIAL_ROMANCE">Editorial Romance</option>
@@ -208,24 +195,8 @@ export function DashboardClient() {
               <p>To use an uploaded photo here, approve it in Private gallery and add it to the website draft. Save the draft to preview it, then publish when ready.</p>
             </fieldset>
 
-            <fieldset id="events" data-events-editor className={styles.sectionEditor}><legend>Wedding events</legend>
-              {draft.content.events.map((event, index) => <div className={styles.sectionEditor} key={event.id}>
-                <div className={styles.grid}>
-                  <label>Event title<input data-event-title value={event.title} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} /></label>
-                  <label>Website visibility<select value={event.visibility} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, visibility: e.target.value as "PUBLIC" | "PRIVATE" } : item))}><option value="PUBLIC">Show on public website</option><option value="PRIVATE">Invitation only</option></select></label>
-                  <label>Ceremony label<input value={event.ceremony} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, ceremony: e.target.value } : item))} /></label>
-                  <label>Date<input type="date" value={event.date} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, date: e.target.value, dateLabel: e.target.value } : item))} /></label>
-                  <label>Start time<input type="time" value={event.startTime} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, startTime: e.target.value } : item))} /></label>
-                  <label>End time<input type="time" value={event.endTime} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, endTime: e.target.value } : item))} /></label>
-                  <label>Venue<input value={event.venue} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, venue: e.target.value } : item))} /></label>
-                  <label>Address<input value={event.address} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, address: e.target.value } : item))} /></label>
-                  <label>Attire<input value={event.attire} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, attire: e.target.value } : item))} /></label>
-                  <label>Additional note<input value={event.note} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, note: e.target.value } : item))} /></label>
-                </div>
-                <label>Description<textarea value={event.description} onChange={(e) => updateContent("events", draft.content.events.map((item, i) => i === index ? { ...item, description: e.target.value } : item))} /></label>
-                <button className={styles.danger} type="button" onClick={() => updateContent("events", draft.content.events.filter((_, i) => i !== index))}>Remove event</button>
-              </div>)}
-              <button className={styles.secondary} type="button" onClick={addEvent}>Add event</button>
+            <fieldset className={styles.sectionEditor}><legend>Wedding events</legend>
+              <p>Manage your celebration schedule in <a href="#events">Events &amp; Calendar</a>. Saved event changes appear in the draft preview and go live when you publish.</p>
             </fieldset>
 
             <fieldset className={styles.sectionEditor}><legend>Venue, RSVP and song information</legend>

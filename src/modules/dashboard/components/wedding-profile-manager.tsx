@@ -52,7 +52,7 @@ export function WeddingProfileManager({ weddingId, profile, onUpdated }: { weddi
       <label>Wedding date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
       <button className={styles.secondary} disabled={saving} type="submit">Save title and date</button>
     </form>
-    <form className={styles.editorForm} onSubmit={saveLocation}>
+    <form id="venue" className={styles.editorForm} onSubmit={saveLocation}>
       <h3>Location</h3>
       <div className={styles.grid}>
         <label>Venue<input value={location.venue} maxLength={200} onChange={(event) => setLocation({ ...location, venue: event.target.value })} /></label>

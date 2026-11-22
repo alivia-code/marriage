@@ -5,7 +5,7 @@ import styles from "../styles/workspace.module.css";
 
 const navigation = [
   ["overview", "grid_view", "Dashboard"],
-  ["events", "celebration", "Events"],
+  ["events", "calendar_month", "Events & Calendar"],
   ["guests", "groups", "Guests & Families"],
   ["invitations", "mail", "Invitations"],
   ["rsvp", "how_to_reg", "RSVP Breakdown"],
@@ -15,14 +15,23 @@ const navigation = [
   ["partner", "group_add", "Partner Access"],
 ] as const;
 
-export type WorkspaceSection = typeof navigation[number][0] | "add-guest";
+const eventsNavigation = [
+  ["overview", "grid_view", "Overview"],
+  ["events", "calendar_month", "Events & Calendar"],
+  ["guests", "groups", "Guests & RSVP"],
+  ["venue", "storefront", "Venue Details"],
+  ["invitations", "mail", "Invitations"],
+  ["profile", "settings", "Settings"],
+] as const;
+
+export type WorkspaceSection = typeof navigation[number][0] | "add-guest" | "venue";
 
 export function useWorkspaceSection(ready: boolean) {
   const [section, setSection] = useState<WorkspaceSection>("overview");
   useEffect(() => {
     const sync = () => {
       const id = window.location.hash.slice(1);
-      setSection(id === "add-guest" ? id : navigation.find(([key]) => key === id)?.[0] ?? "overview");
+      setSection(id === "add-guest" || id === "venue" ? id : navigation.find(([key]) => key === id)?.[0] ?? "overview");
     };
     sync();
     window.addEventListener("hashchange", sync);
@@ -31,7 +40,7 @@ export function useWorkspaceSection(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
     const frame = requestAnimationFrame(() => {
-      if (section === "add-guest" || section === "invitations") document.getElementById(section)?.scrollIntoView({ block: "start" });
+      if (section === "add-guest" || section === "invitations" || section === "venue") document.getElementById(section)?.scrollIntoView({ block: "start" });
       else window.scrollTo({ top: 0, behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
@@ -48,9 +57,10 @@ export function DashboardShell({ section, title, location, admin, hasWedding, pr
   signingOut: boolean; onSignOut: () => void; children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const active = section === "add-guest" ? "guests" : section;
+  const eventsView = section === "events" && admin;
+  const active = section === "add-guest" ? "guests" : section === "venue" ? "profile" : section;
   const label = navigation.find(([id]) => id === active)?.[2] ?? "Dashboard";
-  return <div className={styles.shell}>
+  return <div className={styles.shell} data-events-view={eventsView}>
     <a href="#workspace-content" className={styles.skip} onClick={(event) => {
       event.preventDefault();
       document.getElementById("workspace-content")?.focus();
@@ -58,32 +68,36 @@ export function DashboardShell({ section, title, location, admin, hasWedding, pr
     <aside className={styles.sidebar}>
       <div className={styles.brandRow}>
         <a href="#overview" className={styles.brand} onClick={() => setMenuOpen(false)}>
-          <span className={styles.mark}>M</span>
-          <span><strong>Make My Marriage</strong><small>Atelier Suite</small></span>
+          {!eventsView && <span className={styles.mark}>M</span>}
+          <span><strong>Make My Marriage</strong>{!eventsView && <small>Atelier Suite</small>}</span>
         </a>
         {(hasWedding || publicUrl) && <button className={styles.menuButton} type="button" aria-controls="workspace-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           <WorkspaceIcon name={menuOpen ? "close" : "menu"} /> <span>{menuOpen ? "Close menu" : "Menu"}</span>
         </button>}
       </div>
       <nav id="workspace-navigation" aria-label="Wedding workspace" className={styles.navigation} data-open={menuOpen}>
-        {admin && navigation.map(([id, icon, name]) => <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={() => setMenuOpen(false)}><WorkspaceIcon name={icon} />{name}</a>)}
-        {hasWedding && <a href="/dashboard/overview"><WorkspaceIcon name="favorite" />Wedding Overview</a>}
-        {publicUrl && <a href={publicUrl}><WorkspaceIcon name="open_in_new" />Guest Wedding Website</a>}
+        {admin && (eventsView ? eventsNavigation : navigation).map(([id, icon, name]) => <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={() => setMenuOpen(false)}><WorkspaceIcon name={icon} />{name}</a>)}
+        {!eventsView && hasWedding && <a href="/dashboard/overview"><WorkspaceIcon name="favorite" />Wedding Overview</a>}
+        {!eventsView && publicUrl && <a href={publicUrl}><WorkspaceIcon name="open_in_new" />Guest Wedding Website</a>}
       </nav>
-      <div className={styles.sidebarFooter}>
+      {!eventsView && <div className={styles.sidebarFooter}>
         <span className={styles.avatar} aria-hidden="true">{title.trim().charAt(0).toUpperCase() || "M"}</span>
         <div><strong>{title}</strong>{location && <small>{location}</small>}</div>
-      </div>
+      </div>}
     </aside>
     <div className={styles.viewport}>
-      <header className={styles.bar}>
+      {eventsView ? <header className={`${styles.bar} ${styles.eventsBar}`}>
+        <span className={styles.eventsTitle} title={title}>{title}</span>
+        <button type="button" className={styles.signOut} disabled={signingOut} onClick={onSignOut}><WorkspaceIcon name="logout" /> Sign out</button>
+        <a href="#profile" className={styles.eventsProfile} aria-label="Wedding settings"><WorkspaceIcon name="person" /></a>
+      </header> : <header className={styles.bar}>
         <div className={styles.breadcrumb}><span>Workspace</span><strong>{label}</strong></div>
         <div className={styles.actions}>
           {preview && <a className={styles.secondary} href={preview} target="_blank" rel="noreferrer"><WorkspaceIcon name="visibility" /> Preview website</a>}
           {admin && <a className={styles.primary} href="#add-guest"><WorkspaceIcon name="add" /> Add guest</a>}
           <button type="button" className={styles.signOut} disabled={signingOut} onClick={onSignOut}>Sign out</button>
         </div>
-      </header>
+      </header>}
       <main id="workspace-content" tabIndex={-1} className={styles.content}>{children}</main>
     </div>
   </div>;
