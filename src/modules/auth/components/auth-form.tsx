@@ -81,7 +81,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {mode === "register" && <>
             <label>Full name<input name="fullName" autoComplete="name" required maxLength={120} /></label>
             <label>Mobile number<input name="phoneNumber" type="tel" autoComplete="tel" placeholder="+919876543210" required pattern="\+[1-9][0-9]{7,14}" /></label>
-            <label>Email <span className={styles.optional}>(optional)</span><input name="email" type="email" autoComplete="email" maxLength={254} /></label>
+            <label>Email {!returnTo && <span className={styles.optional}>(optional)</span>}<input name="email" type="email" autoComplete="email" maxLength={254} required={Boolean(returnTo)} /></label>
           </>}
           {mode === "login" && <label>Email or mobile number<input name="identifier" autoComplete="username" required /></label>}
           <label>Password<input name="password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 12} maxLength={128} required /><button className={styles.secondary} type="button" aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? "Hide password" : "Show password"}</button></label>
@@ -95,7 +95,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </form>
         <p className={styles.authSwitch}><a href={`/api/v1/auth/google/start${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Continue with Google</a></p>
         {mode === "login" && <p className={styles.authSwitch}><a href="/forgot-password">Forgot password?</a></p>}
-        <p className={styles.authSwitch}>{mode === "login" ? <>New here? <a href="/register">Create an account</a></> : <>Already have an account? <a href="/login">Sign in</a></>}</p>
+        <p className={styles.authSwitch}>{mode === "login" ? <>New here? <a href={`/register${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Create an account</a></> : <>Already have an account? <a href={`/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Sign in</a></>}</p>
         <p className={styles.integrationNote}>Google sign-in requires configured OAuth credentials. Mobile OTP requires a selected provider.</p>
       </section>
     </main>

@@ -52,7 +52,7 @@ export function DashboardOverview({ weddingId, weddingDate, title, venue, role, 
           <Metric href="#guests" label="Total guests" icon="groups" count={data.guests} detail={`${data.families} family groups`} />
           <Metric href="#invitations" label="Active invitations" icon="mail" count={data.invitationsActive} detail={`${data.invitationsPending} awaiting approval`} />
           <Metric href="#rsvp" label="Event responses" icon="how_to_reg" count={data.accepted + data.declined} detail={`${data.accepted} accepted · ${data.declined} declined`} />
-          <Metric href="#gallery" label="Photo stream" icon="photo_camera" count={data.photosPending} detail="Pending approval" />
+          {data.photosPending !== null && <Metric href="#gallery" label="Photo stream" icon="photo_camera" count={data.photosPending} detail="Pending approval" />}
         </div>
         <div className={styles.columns}>
           <section className={styles.card} aria-labelledby="timeline-heading">

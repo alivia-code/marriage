@@ -119,6 +119,31 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Data: Event changes save directly to the wedding draft. Website edits preserve the schedule, and published events update on republish.
 - Validation: Chromium verified event persistence, desktop and mobile navigation, date filtering, and draft and publication separation on an isolated QA wedding. Concurrent additions respected the existing 30-event limit. Lint, type checking, 13 tests, and the production build passed.
 
+### 15. Admin and Manager collaboration
+
+- Admins can invite members by email or secure link, review roles and invitation status, revoke pending invitations, and remove access. Acceptance requires the invited email and preserves the return link through sign-in or registration.
+- Managers can use the existing event, guest, invitation preparation, and RSVP tools. Membership operations, invitation approval, and publishing require Admin access.
+- Member removal and invite acceptance serialize per wedding to protect the last Admin and safely restore previously removed memberships.
+- Verified both roles in Chromium at 1440px and 390px with isolated Atlas records, including account switching, access denial, revocation, removal, and concurrent Admin removal. The email workflow used a local Resend stub.
+
+### 16. Workspace invitation responses
+
+- Invitees can accept or decline from the same email link after signing in with the invited address. Declining requires confirmation, records the decision for Admins, and invalidates the link.
+- Verified both decisions in Chromium at 1440px and 390px with isolated Atlas records and a Resend stub. Covered canceled confirmation, wrong-account and cross-origin attempts, link reuse, and simultaneous acceptance and decline.
+
+### 17. Guests and invitation workflow
+
+- Connected guest and family records to event selection and invitation preparation. Family choices remain the default, individual overrides are explicit, and family invitations show only events eligible for every member.
+- Added recipient details, delivery status, Admin approval and link sharing controls. Admins can replace an unused approved link after leaving the page.
+- Verified the Manager and Admin workflow in desktop and mobile Chromium using isolated Atlas data. Covered assignment persistence, link replacement, clipboard sharing, a stubbed Resend batch, and a guest RSVP through the approved link. Lint, typecheck, 13 tests, and the production build passed.
+
+### 18. Approved invitation email recipients
+
+- Admins review the exact email addresses before approval. Address changes, including changes restored to the previous value, require fresh approval before email delivery.
+- The backend sends the approved addresses and serializes address edits with active delivery. Existing invitation links stay valid until explicitly replaced or revoked.
+
+- Verified stale approvals, concurrent delivery, reapproval, and legacy links against isolated Atlas records with a Resend stub. The staged production build and all 16 tests passed.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

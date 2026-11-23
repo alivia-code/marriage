@@ -3,7 +3,7 @@ import { assertSameOrigin } from "@/server/auth/session";
 import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
-import { requireWeddingAdmin } from "@/modules/website/services/website-access";
+import { requireWeddingPlanner } from "@/modules/website/services/website-access";
 import { websiteEventSchema } from "@/modules/website/website-content";
 
 type RouteProps = { params: Promise<{ weddingId: string; eventKey: string }> };
@@ -13,7 +13,7 @@ export async function PATCH(request: NextRequest, { params }: RouteProps) {
   try {
     assertSameOrigin(request);
     const { weddingId, eventKey } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     const patch = patchSchema.parse(await readJson(request));
     const event = await WeddingEventModel.findOneAndUpdate(
       { weddingId, eventKey, isIncludedInDraft: true },
@@ -29,7 +29,7 @@ export async function DELETE(request: NextRequest, { params }: RouteProps) {
   try {
     assertSameOrigin(request);
     const { weddingId, eventKey } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     const event = await WeddingEventModel.findOneAndUpdate(
       { weddingId, eventKey, isIncludedInDraft: true },
       { $set: { isIncludedInDraft: false } },

@@ -8,7 +8,7 @@ import { GalleryManager } from "./gallery-manager";
 import { PartnerAdminManager } from "./partner-admin-manager";
 import { RsvpDashboard } from "./rsvp-dashboard";
 import { WeddingProfileManager } from "./wedding-profile-manager";
-import { DashboardShell, useWorkspaceSection, type WorkspaceSection } from "./dashboard-shell";
+import { DashboardShell, plannerSections, useWorkspaceSection, type WorkspaceSection } from "./dashboard-shell";
 import { WeddingOnboarding } from "./wedding-onboarding";
 import { workspaceApi as api, type WeddingSummary, type WorkspaceAccount } from "../workspace-api";
 import { DashboardOverview } from "./dashboard-overview";
@@ -29,7 +29,8 @@ export function DashboardClient() {
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   const [publicationRevision, setPublicationRevision] = useState(0);
   const [ceremonyRequested, setCeremonyRequested] = useState(false);
-  const section = useWorkspaceSection(!busy);
+  const requestedSection = useWorkspaceSection(!busy);
+  const section = wedding?.role === "MANAGER" && !plannerSections.includes(requestedSection) ? "overview" : requestedSection;
   const [visited, setVisited] = useState<Set<WorkspaceSection>>(() => new Set());
   useEffect(() => {
     setVisited((current) => current.has(section) ? current : new Set([...current, section]));
@@ -121,22 +122,35 @@ export function DashboardClient() {
   if (!wedding && workspaceLoaded && account) return <WeddingOnboarding account={account} />;
 
   const venue = wedding ? [wedding.location.venue, wedding.location.city, wedding.location.state].filter(Boolean).join(", ") : "";
-  const admin = wedding?.role === "ADMIN" && Boolean(draft);
-  const preview = admin ? `/dashboard/website/preview/${wedding!.id}` : undefined;
+  const admin = wedding?.role === "ADMIN";
+  const preview = admin && draft ? `/dashboard/website/preview/${wedding!.id}` : undefined;
   const publicUrl = wedding?.websiteVisibility === "PUBLIC" ? `/w/${wedding.slug}` : undefined;
   return (
     <DashboardShell section={section} title={wedding?.weddingTitle ?? (account?.fullName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} hasWedding={Boolean(wedding)} preview={preview} publicUrl={publicUrl} signingOut={saving} onSignOut={() => void logout()}>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
       {!workspaceLoaded && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
-      {wedding?.role === "MANAGER" && <section className={styles.panel}><h1>{wedding.weddingTitle}</h1><p>You are signed in as a Manager. Editing tools in this workspace require Admin access.</p>{publicUrl && <a href={publicUrl}>Open guest wedding website</a>}</section>}
       {wedding?.role === "ADMIN" && !draft && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
 
-      {wedding && draft && <>
+      {wedding && <>
         <DashboardOverview weddingId={wedding.id} title={wedding.weddingTitle} weddingDate={wedding.weddingDate} venue={venue} role={wedding.role} active={section === "overview"} onAddEvent={() => { setCeremonyRequested(true); window.location.hash = "events"; }} />
         {section === "events" && <EventsCalendar weddingId={wedding.id} weddingDate={wedding.weddingDate}
-          defaultVenue={wedding.location.venue || draft.content.venue} openAdd={ceremonyRequested}
+          defaultVenue={wedding.location.venue || draft?.content.venue || ""} openAdd={ceremonyRequested}
           onAddOpened={() => setCeremonyRequested(false)} onEventsChange={(events) => updateContent("events", events)} />}
+        <div id="guests" className={workspace.module} hidden={section !== "guests" && section !== "add-guest" && section !== "invitations"}>
+        {(visited.has("guests") || visited.has("add-guest") || visited.has("invitations")) && <GuestManager
+          weddingId={wedding.id} publicationRevision={publicationRevision} canApproveInvitations={admin} published={Boolean(publicUrl)}
+          openGuestForm={section === "add-guest"} openInvitations={section === "invitations"}
+        />}
+        </div>
+        <div id="rsvp" className={workspace.module} hidden={section !== "rsvp"}>
+        {section === "rsvp" && <RsvpDashboard weddingId={wedding.id} />}
+        </div>
+        {admin && <div id="partner" className={workspace.module} hidden={section !== "partner"}>
+        {visited.has("partner") && <PartnerAdminManager weddingId={wedding.id} />}
+        </div>}
+      </>}
+      {wedding && draft && admin && <>
         <div id="profile" className={workspace.module} hidden={section !== "profile" && section !== "venue"}>
         <WeddingProfileManager weddingId={wedding.id} profile={{ weddingTitle: wedding.weddingTitle, weddingDate: wedding.weddingDate, location: wedding.location }} onUpdated={(profile) => setWedding((current) => current ? { ...current, weddingTitle: profile.weddingTitle, weddingDate: profile.weddingDate, location: profile.location } : current)} />
         </div>
@@ -229,15 +243,6 @@ export function DashboardClient() {
             </div>
           </div>
         </section>
-        </div>
-        <div id="guests" className={workspace.module} hidden={section !== "guests" && section !== "add-guest" && section !== "invitations"}>
-        {(visited.has("guests") || visited.has("add-guest") || visited.has("invitations")) && <GuestManager weddingId={wedding.id} publicationRevision={publicationRevision} />}
-        </div>
-        <div id="rsvp" className={workspace.module} hidden={section !== "rsvp"}>
-        {section === "rsvp" && <RsvpDashboard weddingId={wedding.id} />}
-        </div>
-        <div id="partner" className={workspace.module} hidden={section !== "partner"}>
-        {visited.has("partner") && <PartnerAdminManager weddingId={wedding.id} />}
         </div>
         <div id="gallery" className={workspace.module} hidden={section !== "gallery"}>
         {visited.has("gallery") && <GalleryManager weddingId={wedding.id} slug={wedding.slug} publicationRevision={publicationRevision} events={draft.content.events.map((event) => ({ id: event.id, title: event.title }))} websiteGalleryIds={draft.content.gallery.map((photo) => photo.src.split("/").at(-1) ?? "")} onAddToWebsite={(entry) => updateContent("gallery", [...draft.content.gallery, entry])} />}

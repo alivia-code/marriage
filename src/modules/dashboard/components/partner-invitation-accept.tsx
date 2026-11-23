@@ -2,36 +2,79 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { memberRoleLabel, type MemberRole } from "@/modules/members/roles";
+import { workspaceApi } from "../workspace-api";
 import styles from "../styles/dashboard.module.css";
 
-export function PartnerInvitationAccept({ token, email, weddingTitle, authenticated, completeProfileNeeded }: { token: string; email: string; weddingTitle: string; authenticated: boolean; completeProfileNeeded: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [accepted, setAccepted] = useState(false);
+type AccountState = "signed-out" | "mismatch" | "incomplete" | "ready";
+type Action = "accept" | "decline" | "switch";
 
-  async function accept() {
-    setBusy(true); setError("");
+export function PartnerInvitationAccept({ token, weddingTitle, role, accountState }: {
+  token: string; weddingTitle: string; role: MemberRole; accountState: AccountState;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<Action | null>(null);
+  const [error, setError] = useState("");
+  const [decision, setDecision] = useState<"accepted" | "declined" | null>(null);
+  const returnTo = encodeURIComponent("/wedding-admin-invitation/" + token);
+  const label = memberRoleLabel[role];
+
+  async function respond(action: Action) {
+    if (busy) return;
+    if (action === "decline" && !window.confirm("Decline this invitation? You will need a new link if you change your mind.")) return;
+    setBusy(action);
+    setError("");
     try {
-      const response = await fetch(`/api/v1/wedding-admin-invitations/${token}/accept`, { method: "POST" });
-      const result = await response.json() as { success: boolean; message?: string };
-      if (!response.ok || !result.success) throw new Error(result.message ?? "Invitation could not be accepted.");
-      setAccepted(true);
-      router.replace("/dashboard"); router.refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Invitation could not be accepted."); }
-    finally { setBusy(false); }
+      if (action === "switch") {
+        await workspaceApi("/api/v1/auth/logout", { method: "POST" });
+        window.location.assign("/login?return_to=" + returnTo);
+        return;
+      }
+      await workspaceApi(`/api/v1/wedding-admin-invitations/${token}/${action}`, { method: "POST" });
+      if (action === "accept") {
+        setDecision("accepted");
+        router.replace("/dashboard");
+      } else {
+        setDecision("declined");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not continue. Please try again.");
+      setBusy(null);
+    }
   }
 
-  const returnTo = `/wedding-admin-invitation/${token}`;
-  return <main className={styles.authPage}><section className={styles.authCard}>
-    <p className={styles.kicker}>Partner invitation</p><h1>Manage {weddingTitle} together</h1>
-    <p>This invitation grants equal Admin access to the wedding workspace and expires after seven days.</p>
-    <p>Invited email: <strong>{email}</strong></p>
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    {accepted ? <p role="status">Invitation accepted. Opening your workspace…</p> : authenticated && completeProfileNeeded
-      ? <a className={styles.primary} href={"/complete-profile?return_to=" + encodeURIComponent(returnTo)}>Complete your account to accept</a>
-      : authenticated
-      ? <button className={styles.primary} type="button" disabled={busy} onClick={() => void accept()}>{busy ? "Accepting…" : "Accept and join as Admin"}</button>
-      : <div className={styles.actions}><a className={styles.primary} href={`/login?return_to=${encodeURIComponent(returnTo)}`}>Sign in with the invited email</a><a className={styles.secondary} href={`/register?return_to=${encodeURIComponent(returnTo)}`}>Create an account</a></div>}
-  </section></main>;
+  return <main className={styles.authPage}>
+    <section className={styles.authCard} aria-labelledby="member-invitation-title">
+      <p className={styles.kicker}>Workspace invitation</p>
+      <h1 id="member-invitation-title">Join {weddingTitle}</h1>
+      <p>You have been invited as <strong>{label}</strong>. {role === "ADMIN"
+        ? "Admins manage the wedding and its members."
+        : "Managers help plan events, manage guests, and track RSVPs."}</p>
+      {!decision && (accountState === "mismatch"
+        ? <p className={styles.notice}>You are signed in with a different email. Switch accounts to respond.</p>
+        : accountState === "signed-out" && <p>Sign in or sign up with the invited email to accept or decline.</p>)}
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {decision === "accepted" ? <p role="status">Invitation accepted. Opening your workspace…</p>
+        : decision === "declined" ? <>
+          <p className={styles.success} role="status">Invitation declined. You’ll need a new invitation if you decide to join later.</p>
+          <a className={styles.secondary} href="/dashboard">Go to dashboard</a>
+        </>
+        : <div className={styles.actions}>
+          {accountState === "signed-out" && <>
+            <a className={styles.primary} href={"/login?return_to=" + returnTo}>Sign In</a>
+            <a className={styles.secondary} href={"/register?return_to=" + returnTo}>Sign Up</a>
+          </>}
+          {accountState === "mismatch" && <button className={styles.primary} type="button" disabled={Boolean(busy)} onClick={() => void respond("switch")}>
+            {busy === "switch" ? "Switching…" : "Switch account"}
+          </button>}
+          {accountState === "ready" && <button className={styles.primary} type="button" disabled={Boolean(busy)} onClick={() => void respond("accept")}>
+            {busy === "accept" ? "Accepting…" : "Accept Invitation"}
+          </button>}
+          {accountState === "incomplete" && !busy && <a className={styles.primary} href={"/complete-profile?return_to=" + returnTo}>Complete profile to accept</a>}
+          {(accountState === "ready" || accountState === "incomplete") && <button className={styles.secondary} type="button" disabled={Boolean(busy)} onClick={() => void respond("decline")}>
+            {busy === "decline" ? "Declining…" : "Decline Invitation"}
+          </button>}
+        </div>}
+    </section>
+  </main>;
 }

@@ -12,7 +12,7 @@ const navigation = [
   ["website", "web", "Website Builder"],
   ["gallery", "photo_library", "Gallery"],
   ["profile", "settings", "Wedding Details"],
-  ["partner", "group_add", "Partner Access"],
+  ["partner", "group_add", "Members"],
 ] as const;
 
 const eventsNavigation = [
@@ -25,6 +25,7 @@ const eventsNavigation = [
 ] as const;
 
 export type WorkspaceSection = typeof navigation[number][0] | "add-guest" | "venue";
+export const plannerSections: readonly WorkspaceSection[] = ["overview", "events", "guests", "add-guest", "invitations", "rsvp"];
 
 export function useWorkspaceSection(ready: boolean) {
   const [section, setSection] = useState<WorkspaceSection>("overview");
@@ -57,7 +58,8 @@ export function DashboardShell({ section, title, location, admin, hasWedding, pr
   signingOut: boolean; onSignOut: () => void; children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const eventsView = section === "events" && admin;
+  const eventsView = section === "events" && hasWedding;
+  const links = eventsView && admin ? eventsNavigation : navigation;
   const active = section === "add-guest" ? "guests" : section === "venue" ? "profile" : section;
   const label = navigation.find(([id]) => id === active)?.[2] ?? "Dashboard";
   return <div className={styles.shell} data-events-view={eventsView}>
@@ -76,7 +78,7 @@ export function DashboardShell({ section, title, location, admin, hasWedding, pr
         </button>}
       </div>
       <nav id="workspace-navigation" aria-label="Wedding workspace" className={styles.navigation} data-open={menuOpen}>
-        {admin && (eventsView ? eventsNavigation : navigation).map(([id, icon, name]) => <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={() => setMenuOpen(false)}><WorkspaceIcon name={icon} />{name}</a>)}
+        {hasWedding && links.filter(([id]) => admin || plannerSections.includes(id)).map(([id, icon, name]) => <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={() => setMenuOpen(false)}><WorkspaceIcon name={icon} />{name}</a>)}
         {!eventsView && hasWedding && <a href="/dashboard/overview"><WorkspaceIcon name="favorite" />Wedding Overview</a>}
         {!eventsView && publicUrl && <a href={publicUrl}><WorkspaceIcon name="open_in_new" />Guest Wedding Website</a>}
       </nav>
@@ -89,12 +91,12 @@ export function DashboardShell({ section, title, location, admin, hasWedding, pr
       {eventsView ? <header className={`${styles.bar} ${styles.eventsBar}`}>
         <span className={styles.eventsTitle} title={title}>{title}</span>
         <button type="button" className={styles.signOut} disabled={signingOut} onClick={onSignOut}><WorkspaceIcon name="logout" /> Sign out</button>
-        <a href="#profile" className={styles.eventsProfile} aria-label="Wedding settings"><WorkspaceIcon name="person" /></a>
+        {admin && <a href="#profile" className={styles.eventsProfile} aria-label="Wedding settings"><WorkspaceIcon name="person" /></a>}
       </header> : <header className={styles.bar}>
         <div className={styles.breadcrumb}><span>Workspace</span><strong>{label}</strong></div>
         <div className={styles.actions}>
           {preview && <a className={styles.secondary} href={preview} target="_blank" rel="noreferrer"><WorkspaceIcon name="visibility" /> Preview website</a>}
-          {admin && <a className={styles.primary} href="#add-guest"><WorkspaceIcon name="add" /> Add guest</a>}
+          {hasWedding && <a className={styles.primary} href="#add-guest"><WorkspaceIcon name="add" /> Add guest</a>}
           <button type="button" className={styles.signOut} disabled={signingOut} onClick={onSignOut}>Sign out</button>
         </div>
       </header>}

@@ -6,7 +6,7 @@ import { GuestRsvpModel } from "@/server/db/models/guest-rsvp";
 import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { GalleryUploadModel } from "@/server/db/models/gallery-upload";
 
-export async function getDashboardOverview(weddingId: Types.ObjectId) {
+export async function getDashboardOverview(weddingId: Types.ObjectId, includeGallery = true) {
   const now = new Date();
   const [guests, families, invitationCounts, eventRecords, photosPending] = await Promise.all([
     GuestModel.countDocuments({ weddingId, status: "ACTIVE" }),
@@ -17,7 +17,7 @@ export async function getDashboardOverview(weddingId: Types.ObjectId) {
     ]),
     WeddingEventModel.find({ weddingId, $or: [{ isIncludedInDraft: true }, { isPublished: true }] })
       .select("eventKey draftData publishedData isIncludedInDraft isPublished").lean(),
-    GalleryUploadModel.countDocuments({ weddingId, approvalStatus: "PENDING" }),
+    includeGallery ? GalleryUploadModel.countDocuments({ weddingId, approvalStatus: "PENDING" }) : null,
   ]);
   const published = new Map(eventRecords.flatMap((record) => record.isPublished && record.publishedData ? [[record.eventKey, record.publishedData.title] as const] : []));
   const events = eventRecords.flatMap(({ isIncludedInDraft, draftData, isPublished }) => isIncludedInDraft ? [{

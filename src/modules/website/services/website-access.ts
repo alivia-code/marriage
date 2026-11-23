@@ -12,6 +12,18 @@ export async function requireWeddingAdmin(request: NextRequest, weddingId: strin
   return { ...access, account };
 }
 
+export async function requireWeddingPlanner(request: NextRequest, weddingId: string) {
+  await connectToDatabase();
+  const account = await getAuthenticatedAccount(request);
+  if (!Types.ObjectId.isValid(weddingId)) throw new ApiError({ code: "NOT_FOUND", message: "Wedding not found.", status: 404 });
+  const id = new Types.ObjectId(weddingId);
+  const member = await WeddingMemberModel.findOne({
+    weddingId: id, accountId: account._id, membershipStatus: "ACTIVE", role: { $in: ["ADMIN", "MANAGER"] },
+  }).select("role").lean();
+  if (!member) throw new ApiError({ code: "NOT_FOUND", message: "Wedding not found.", status: 404 });
+  return { account, weddingId: id, role: member.role };
+}
+
 export async function requireWeddingAdminForAccount(accountId: Types.ObjectId, weddingId: string) {
   if (!Types.ObjectId.isValid(weddingId)) throw new ApiError({ code: "NOT_FOUND", message: "Wedding not found.", status: 404 });
   const member = await WeddingMemberModel.findOne({

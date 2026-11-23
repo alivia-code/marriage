@@ -6,7 +6,7 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { WebsiteDraftModel } from "@/server/db/models/website-draft";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
-import { requireWeddingAdmin } from "@/modules/website/services/website-access";
+import { requireWeddingPlanner } from "@/modules/website/services/website-access";
 import { MAX_WEBSITE_EVENTS, websiteEventSchema } from "@/modules/website/website-content";
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
@@ -15,7 +15,7 @@ const createEventSchema = websiteEventSchema.omit({ id: true });
 export async function GET(request: NextRequest, { params }: RouteProps) {
   try {
     const { weddingId } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     const publishedOnly = request.nextUrl.searchParams.get("status") === "PUBLISHED";
     const events = await WeddingEventModel.find(publishedOnly ? { weddingId, isPublished: true } : { weddingId, isIncludedInDraft: true })
       .sort(publishedOnly ? { "publishedData.date": 1, "publishedData.startTime": 1 } : { "draftData.date": 1, "draftData.startTime": 1 }).lean();
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
   try {
     assertSameOrigin(request);
     const { weddingId } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     const data = createEventSchema.parse(await readJson(request));
     const event = { ...data, id: randomUUID() };
     const session = await mongoose.startSession();

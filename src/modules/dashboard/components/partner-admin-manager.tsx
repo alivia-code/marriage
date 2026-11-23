@@ -1,71 +1,144 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { memberRoleLabel, memberRoles, type MemberRole } from "@/modules/members/roles";
+import { workspaceApi } from "../workspace-api";
 import styles from "../styles/dashboard.module.css";
 
-type Invitation = { _id: string; invitedEmail: string; status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED"; expiresAt: string; createdAt: string };
-type Api<T> = { success: boolean; message?: string; data?: T };
-
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
-  const result = await response.json() as Api<T>;
-  if (!response.ok || !result.success || !result.data) throw new Error(result.message ?? "Partner access request failed.");
-  return result.data;
-}
+type Invitation = { _id: string; invitedEmail: string; role: MemberRole; status: "PENDING" | "ACCEPTED" | "DECLINED" | "REVOKED" | "EXPIRED"; expiresAt: string };
+type Member = { id: string; name: string; email: string | null; role: MemberRole; isCurrentUser: boolean };
+type CreatedInvitation = { invitationId: string; invitationUrl: string; emailSent: boolean; emailFailed: boolean };
+const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
+const statusLabels = { PENDING: "Pending", ACCEPTED: "Accepted", DECLINED: "Declined", REVOKED: "Revoked", EXPIRED: "Expired" };
 
 export function PartnerAdminManager({ weddingId }: { weddingId: string }) {
-  const base = `/api/v1/weddings/${weddingId}/admin-invitations`;
+  const base = "/api/v1/weddings/" + weddingId;
+  const [members, setMembers] = useState<Member[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
-  const [inviteUrl, setInviteUrl] = useState("");
+  const [link, setLink] = useState<CreatedInvitation | null>(null);
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const adminCount = members.filter((member) => member.role === "ADMIN").length;
 
   const load = useCallback(async () => {
-    setBusy(true); setError("");
-    try { const data = await request<{ invitations: Invitation[] }>(base); setInvitations(data.invitations); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Partner invitations could not be loaded."); }
+    setBusy(true);
+    setLoadError("");
+    try {
+      const [people, invites] = await Promise.all([
+        workspaceApi<{ members: Member[] }>(base + "/members"),
+        workspaceApi<{ invitations: Invitation[] }>(base + "/admin-invitations"),
+      ]);
+      setMembers(people.members);
+      setInvitations(invites.invitations);
+    } catch (cause) { setLoadError(cause instanceof Error ? cause.message : "Could not load members."); }
     finally { setBusy(false); }
   }, [base]);
   useEffect(() => { void load(); }, [load]);
 
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage("Invitation link copied.");
+    } catch {
+      setMessage("Select the secure link and copy it manually.");
+    }
+  }
+
   async function invite(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setError(""); setMessage(""); setInviteUrl("");
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const delivery = submitter instanceof HTMLButtonElement && submitter.value === "LINK" ? "LINK" : "EMAIL";
     try {
-      const result = await request<{ invitationUrl: string; emailSent: boolean; emailFailed: boolean }>(base, { method: "POST", body: JSON.stringify({ email: String(form.get("email")) }) });
-      setInviteUrl(result.invitationUrl);
-      setMessage(result.emailSent ? "A seven-day invitation was emailed to your partner." : result.emailFailed ? "Email delivery failed. Copy and share this one-time link securely." : "Invitation created. Copy and share this one-time link securely.");
+      const result = await workspaceApi<CreatedInvitation>(base + "/admin-invitations", {
+        method: "POST", body: JSON.stringify({ email: form.get("email"), role: form.get("role"), delivery }),
+      });
+      setLink(result);
       formElement.reset();
+      if (delivery === "LINK") await copyLink(result.invitationUrl);
+      else setMessage(result.emailSent ? "Invitation accepted for email delivery." : result.emailFailed
+        ? "Email delivery could not be confirmed. You can copy the secure link."
+        : "Email delivery is unavailable. You can copy the secure link.");
       await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Partner invitation could not be created."); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create invitation."); }
     finally { setSaving(false); }
   }
 
-  async function revoke(invitationId: string) {
-    setSaving(true); setError(""); setMessage("");
-    try { await request(`${base}/${invitationId}/revoke`, { method: "POST" }); setMessage("Partner invitation revoked."); await load(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Invitation could not be revoked."); }
+  async function manage(target: Invitation | Member) {
+    if (saving) return;
+    const isInvitation = "_id" in target;
+    const description = isInvitation ? "Revoke this invitation?" : "Remove access for " + target.name + "?";
+    if (!window.confirm(description)) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      if (isInvitation) {
+        await workspaceApi(base + "/admin-invitations/" + target._id + "/revoke", { method: "POST" });
+        setLink((current) => current?.invitationId === target._id ? null : current);
+        setMessage("Invitation revoked.");
+      } else {
+        const result = await workspaceApi<{ removedCurrentUser: boolean }>(base + "/members/" + target.id, { method: "DELETE" });
+        if (result.removedCurrentUser) {
+          window.location.assign("/dashboard");
+          return;
+        }
+        setMessage("Member access removed.");
+      }
+      await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update access."); }
     finally { setSaving(false); }
   }
 
-  async function copyLink() {
-    try { await navigator.clipboard.writeText(inviteUrl); setMessage("Partner invitation link copied."); }
-    catch { setError("Clipboard access is unavailable. Select and copy the link manually."); }
-  }
-
-  return <section className={styles.panel} aria-labelledby="partner-admin-title">
-    <h2 id="partner-admin-title">Partner Admin access</h2>
-    <p>Invite your partner using the email address they will use to sign in. The link expires in seven days and can be revoked before acceptance.</p>
-    {error && <p className={styles.error} role="alert">{error}</p>}{message && <p className={styles.success} role="status">{message}</p>}
-    {inviteUrl && <div className={styles.notice}><label>One-time partner invitation link<input readOnly value={inviteUrl} /></label><div className={styles.actions}><button className={styles.secondary} type="button" onClick={() => void copyLink()}>Copy link</button></div></div>}
-    <form className={styles.editorForm} onSubmit={invite}>
-      <label>Partner sign-in email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-      <button className={styles.secondary} disabled={saving} type="submit">{saving ? "Sending…" : "Invite partner as Admin"}</button>
-    </form>
-    <h3>Partner invitations</h3>
-    {busy ? <p role="status">Loading invitations…</p> : invitations.length ? <ul>{invitations.map((item) => <li key={item._id}>{item.invitedEmail} · {item.status} · expires {new Date(item.expiresAt).toLocaleDateString()} {item.status === "PENDING" && <button className={styles.danger} disabled={saving} type="button" onClick={() => void revoke(item._id)}>Revoke</button>}</li>)}</ul> : <p>No partner invitations yet.</p>}
-  </section>;
+  return <>
+    <section className={styles.panel} aria-labelledby="invite-member-title">
+      <h2 id="invite-member-title">Invite Member</h2>
+      <p>Invite someone using their sign-in email. Invitations expire after seven days.</p>
+      <form className={styles.editorForm} onSubmit={(event) => void invite(event)}>
+        <div className={styles.grid}>
+          <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+          <label>Role<select name="role" defaultValue="MANAGER">
+            {memberRoles.map((role) => <option key={role} value={role}>{memberRoleLabel[role]}</option>)}
+          </select></label>
+        </div>
+        <div className={styles.actions}>
+          <button className={styles.primary} value="EMAIL" disabled={saving} type="submit">Send invitation</button>
+          <button className={styles.secondary} value="LINK" disabled={saving} type="submit">Create and copy link</button>
+        </div>
+      </form>
+      {link && <div className={styles.memberLink}>
+        <label>Secure invitation link<input readOnly value={link.invitationUrl} onFocus={(event) => event.currentTarget.select()} /></label>
+        <button className={styles.secondary} type="button" onClick={() => void copyLink(link.invitationUrl)}>Copy link</button>
+      </div>}
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {message && <p className={styles.success} role="status">{message}</p>}
+    </section>
+    <section className={styles.panel} aria-labelledby="manage-members-title">
+      <h2 id="manage-members-title">Manage Members</h2>
+      {busy ? <p role="status">Loading members...</p> : loadError
+        ? <div role="alert"><p>{loadError}</p><button className={styles.secondary} type="button" onClick={() => void load()}>Retry</button></div>
+        : <>
+          <h3>Active members</h3>
+          <ul className={styles.memberList}>{members.map((member) => <li key={member.id}>
+            <div><strong>{member.name}{member.isCurrentUser && " (you)"}</strong>{member.email && <small>{member.email}</small>}</div>
+            <span className={styles.memberBadge}>{memberRoleLabel[member.role]}</span>
+            {member.role === "ADMIN" && adminCount === 1 ? <small>Last Admin</small> : <button className={styles.danger} disabled={saving} type="button" onClick={() => void manage(member)} aria-label={"Remove " + member.name}>Remove</button>}
+          </li>)}</ul>
+          <h3>Invitations</h3>
+          {invitations.length ? <ul className={styles.memberList}>{invitations.map((invitation) => <li key={invitation._id}>
+            <div><strong>{invitation.invitedEmail}</strong><small>{memberRoleLabel[invitation.role]}{invitation.status === "PENDING" && " | Expires " + dateFormat.format(new Date(invitation.expiresAt))}</small></div>
+            <span className={styles.memberBadge}>{statusLabels[invitation.status]}</span>
+            {invitation.status === "PENDING" && <button className={styles.danger} disabled={saving} type="button" onClick={() => void manage(invitation)} aria-label={"Revoke invitation for " + invitation.invitedEmail}>Revoke</button>}
+          </li>)}</ul> : <p>No invitations yet.</p>}
+        </>}
+    </section>
+  </>;
 }

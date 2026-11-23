@@ -9,13 +9,13 @@ import {
 } from "./wedding-site-interactions";
 import { getWeddingMonogram } from "../wedding-monogram";
 import styles from "../styles/public-wedding-homepage.module.css";
-import type { WebsiteContent, WebsiteTemplateId } from "../website-content";
+import type { WebsiteContent, WebsiteTemplateId, WeddingEvent } from "../website-content";
 import { GuestRsvpForm } from "@/modules/invitations/components/guest-rsvp-form";
 import { GuestMusicWidget } from "@/modules/invitations/components/guest-music-widget";
 
 const sectionIds = ["hero", "story", "itinerary", "sangeet", "venue", "gallery", "rsvp"] as const;
 
-type GuestInvitationView = { token: string; guests: { id: string; fullName: string }[]; events: { id: string; title: string; dateLabel: string; venue: string }[] };
+type GuestInvitationView = { token: string; guests: { id: string; fullName: string }[]; events: WeddingEvent[] };
 
 export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation, preview, photoUrl = (src) => src }: {
   wedding: WebsiteContent;
@@ -106,7 +106,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
                   {event.description && <p className={styles.eventDescription}>{event.description}</p>}
                   {(event.attire || event.note) && <p className={styles.attire}>{event.attire && <><span>Attire</span> {event.attire}</>}{event.attire && event.note && <i aria-hidden="true"> · </i>}{event.note}</p>}
                   <div className={styles.eventActions}>
-                    <a className={styles.eventPrimaryButton} href="#rsvp">View Details &amp; RSVP <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+                    {invitation?.events.some((assigned) => assigned.id === event.id) && <a className={styles.eventPrimaryButton} href="#rsvp">RSVP <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>}
                     <AddToCalendarLink event={event} couple={wedding.couple} />
                   </div>
                 </div>
@@ -202,7 +202,11 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
             <p className={styles.eyebrow}>Attendance Confirmation</p>
             <h2 id="rsvp-title">Confirm Your Presence</h2>
             {invitation
-              ? <GuestRsvpForm token={invitation.token} guests={invitation.guests} events={invitation.events} />
+              ? <GuestRsvpForm
+                token={invitation.token}
+                guests={invitation.guests}
+                events={invitation.events.map(({ id, title, date, dateLabel, startTime, venue }) => ({ id, title, date, dateLabel, startTime, venue }))}
+              />
               : <p className={styles.rsvpIntro}>RSVP is available through your personal invitation link, which shows only the guests and ceremonies assigned to you.</p>}
           </div>
         </section>

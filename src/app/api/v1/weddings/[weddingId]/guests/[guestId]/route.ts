@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Types } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 import { z } from "zod";
 import { weddingSideSchema } from "@/modules/guests/domain/wedding-side";
 import { assertSameOrigin } from "@/server/auth/session";
@@ -7,7 +7,9 @@ import { GuestModel } from "@/server/db/models/guest";
 import { FamilyGroupModel } from "@/server/db/models/family-group";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
-import { requireWeddingAdmin } from "@/modules/website/services/website-access";
+import { requireWeddingPlanner } from "@/modules/website/services/website-access";
+import { normalizeRecipientAddress } from "@/modules/invitations/recipient-approval";
+import { withGuestDeliveryGuard } from "@/modules/invitations/services/guest-delivery";
 
 const guestPatchSchema = z.object({
   side: weddingSideSchema.nullable().optional(),
@@ -22,7 +24,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     assertSameOrigin(request);
     const { weddingId, guestId } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     if (!Types.ObjectId.isValid(guestId)) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
     const input = guestPatchSchema.parse(await readJson(request));
     if (input.familyGroupId && !(await FamilyGroupModel.exists({ _id: input.familyGroupId, weddingId }))) throw new ApiError({ code: "FAMILY_NOT_FOUND", message: "Family group not found.", status: 404 });
@@ -39,7 +41,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       else unset.familyGroupId = 1;
     }
     const update = { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) };
-    const guest = await GuestModel.findOneAndUpdate({ _id: guestId, weddingId, status: "ACTIVE" }, update, { new: true, runValidators: true }).select("fullName phoneNumber email familyGroupId notes side").lean();
+    const scope = { _id: guestId, weddingId, status: "ACTIVE" };
+    const save = (session?: ClientSession, addressChanged = false) => GuestModel.findOneAndUpdate(scope,
+      { ...update, ...(addressChanged ? { $inc: { emailRevision: 1 } } : {}) },
+      { new: true, runValidators: true, session }).select("fullName phoneNumber email familyGroupId notes side").lean();
+    const guest = input.email === undefined ? await save() : await withGuestDeliveryGuard(weddingId, async (session) => {
+      const current = await GuestModel.findOne(scope).select("email").session(session).lean();
+      if (!current) return null;
+      return save(session, normalizeRecipientAddress(current.email) !== normalizeRecipientAddress(input.email));
+    });
     if (!guest) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
     return NextResponse.json({ success: true, message: "Guest updated", data: { guest: { ...guest, _id: guest._id.toString(), familyGroupId: guest.familyGroupId?.toString() } } });
   } catch (error) { return errorResponse(error); }
@@ -49,9 +59,11 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   try {
     assertSameOrigin(request);
     const { weddingId, guestId } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     if (!Types.ObjectId.isValid(guestId)) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
-    const guest = await GuestModel.findOneAndUpdate({ _id: guestId, weddingId, status: "ACTIVE" }, { $set: { status: "ARCHIVED" } }, { new: true }).select("_id").lean();
+    const guest = await withGuestDeliveryGuard(weddingId, async (session) => GuestModel.findOneAndUpdate(
+      { _id: guestId, weddingId, status: "ACTIVE" }, { $set: { status: "ARCHIVED" } }, { new: true, session },
+    ).select("_id").lean());
     if (!guest) throw new ApiError({ code: "NOT_FOUND", message: "Guest not found.", status: 404 });
     return NextResponse.json({ success: true, message: "Guest archived", data: {} });
   } catch (error) { return errorResponse(error); }

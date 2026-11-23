@@ -1,64 +1,101 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GuestEventChoices, GuestRecipientPicker, type Family, type Guest, type GuestEventOption, type RecipientSelection } from "./guest-recipient";
+import { workspaceApi } from "../workspace-api";
 import styles from "../styles/dashboard.module.css";
 
-type Entity = { _id: string; fullName?: string; familyName?: string };
-type EventOption = { id: string; title: string };
-type Api<T> = { success: boolean; message?: string; data?: T };
+type SavedAssignment = { assignedEventIds: string[]; inheritsFamily: boolean };
+type Assignment = SavedAssignment & { familyEventIds: string[] };
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
-  const result = await response.json() as Api<T>;
-  if (!response.ok || !result.success || !result.data) throw new Error(result.message ?? "Event assignments could not be loaded.");
-  return result.data;
-}
-
-export function GuestEventAssignments({ weddingId, guests, families, events }: { weddingId: string; guests: Entity[]; families: Entity[]; events: EventOption[] }) {
-  const [subjectType, setSubjectType] = useState<"GUEST" | "FAMILY">("GUEST");
-  const [subjectId, setSubjectId] = useState("");
-  const [selectedEventIds, setSelectedEventIds] = useState<string[]>([]);
-  const [inheritsFamily, setInheritsFamily] = useState(false);
-  const [loading, setLoading] = useState(false);
+export function GuestEventAssignments({ weddingId, guests, families, events, publicationRevision, onSaved, onPrepareInvitation }: {
+  weddingId: string; guests: Guest[]; families: Family[]; events: GuestEventOption[]; publicationRevision: number;
+  onSaved: () => void; onPrepareInvitation: (recipient: RecipientSelection) => void;
+}) {
+  const [selection, setSelection] = useState<RecipientSelection>({ type: "GUEST", id: "" });
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [inherit, setInherit] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const subjects = subjectType === "GUEST" ? guests.map((item) => ({ id: item._id, label: item.fullName ?? "Guest" })) : families.map((item) => ({ id: item._id, label: item.familyName ?? "Family" }));
+  const [retry, setRetry] = useState(0);
   const url = "/api/v1/weddings/" + weddingId + "/guest-event-assignments";
+  const { type, id } = selection;
+  const guest = type === "GUEST" ? guests.find((item) => item._id === id) : undefined;
+  const familyId = guest?.familyGroupId;
+  const family = families.find((item) => item._id === familyId);
+  const currentRecipient = Boolean(guest || (type === "FAMILY" && families.some((item) => item._id === id)));
+  const checked = inherit ? assignment?.familyEventIds ?? [] : selected;
+  const dirty = assignment && (inherit !== assignment.inheritsFamily || checked.length !== assignment.assignedEventIds.length || checked.some((eventId) => !assignment.assignedEventIds.includes(eventId)));
 
-  useEffect(() => { setSubjectId(""); setSelectedEventIds([]); setInheritsFamily(false); setError(""); setMessage(""); }, [subjectType]);
   useEffect(() => {
-    if (!subjectId) return;
-    let active = true;
-    setLoading(true); setError(""); setMessage("");
-    void request<{ assignedEventIds: string[]; inheritsFamily: boolean }>(url + "?subjectType=" + subjectType + "&subjectId=" + subjectId)
-      .then((result) => { if (active) { setSelectedEventIds(result.assignedEventIds); setInheritsFamily(result.inheritsFamily); } })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Assignments could not be loaded."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [subjectId, subjectType, url]);
+    if (!id || !currentRecipient || !events.length) return;
+    const controller = new AbortController();
+    setAssignment(null);
+    setError("");
+    setMessage("");
+    const query = new URLSearchParams({ subjectType: type, subjectId: id });
+    void workspaceApi<Assignment>(url + "?" + query, { signal: controller.signal, cache: "no-store" })
+      .then((saved) => {
+        if (controller.signal.aborted) return;
+        setAssignment(saved);
+        setSelected(saved.assignedEventIds);
+        setInherit(saved.inheritsFamily);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load event assignments.");
+      });
+    return () => controller.abort();
+  }, [id, type, familyId, currentRecipient, events.length, publicationRevision, retry, url]);
 
-  async function save(inherit = false) {
-    if (!subjectId) return;
-    setSaving(true); setError(""); setMessage("");
+  async function save() {
+    if (!assignment || saving) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
     try {
-      const result = await request<{ assignedEventIds: string[]; inheritsFamily: boolean }>(url, { method: "PUT", body: JSON.stringify({ subjectType, subjectId, eventIds: inherit ? [] : selectedEventIds, inheritFamily: inherit }) });
-      setSelectedEventIds(result.assignedEventIds); setInheritsFamily(result.inheritsFamily); setMessage(inherit ? "Guest now inherits the family event defaults." : "Event eligibility saved.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Assignments could not be saved."); }
+      const saved = await workspaceApi<SavedAssignment>(url, { method: "PUT", body: JSON.stringify({
+        subjectType: type, subjectId: id, eventIds: inherit ? [] : selected, inheritFamily: inherit,
+      }) });
+      setAssignment({ ...saved, familyEventIds: saved.inheritsFamily ? saved.assignedEventIds : assignment.familyEventIds });
+      setSelected(saved.assignedEventIds);
+      setInherit(saved.inheritsFamily);
+      setMessage(saved.inheritsFamily ? "Saved. This guest now uses the family events." : type === "FAMILY" ? "Family events saved." : "Guest events saved.");
+      onSaved();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save event assignments."); }
     finally { setSaving(false); }
   }
 
-  return <fieldset className={styles.sectionEditor}><legend>Guest event eligibility</legend>
-    <p>Choose the events each family or guest can be invited to. Individual selections override family defaults. Guests without assignments are not eligible for an event.</p>
-    <div className={styles.grid}>
-      <label>Assign by<select value={subjectType} onChange={(event) => setSubjectType(event.target.value as "GUEST" | "FAMILY")}><option value="GUEST">Individual guest</option><option value="FAMILY">Family default</option></select></label>
-      <label>{subjectType === "GUEST" ? "Guest" : "Family group"}<select value={subjectId} onChange={(event) => setSubjectId(event.target.value)}><option value="">Choose {subjectType === "GUEST" ? "guest" : "family"}</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+  return <section id="guest-event-assignments" className={styles.panel} aria-labelledby="guest-event-assignment-title">
+    <h2 id="guest-event-assignment-title">Choose Events for Guests</h2>
+    <p>Family events apply by default. Set different events for an individual guest when needed.</p>
+    <div className={styles.editorForm}>
+      <GuestRecipientPicker selection={selection} guests={guests} families={families} disabled={saving} onChange={(recipient) => {
+        setSelection(recipient);
+        setAssignment(null);
+        setError("");
+        setMessage("");
+      }} />
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {message && <p className={styles.success} role="status">{message}</p>}
+      {!events.length ? <p className={styles.notice}>Publish wedding events before assigning them.</p>
+        : currentRecipient && (!assignment ? error
+          ? <button className={styles.secondary} type="button" onClick={() => setRetry((current) => current + 1)}>Retry loading events</button>
+          : <p role="status">Loading saved events...</p>
+          : <>
+            {family && <label className={styles.inheritChoice}>
+              <span><input type="checkbox" checked={inherit} disabled={saving} onChange={(event) => { setInherit(event.target.checked); setMessage(""); }} /> Use {family.familyName} events</span>
+            </label>}
+            <GuestEventChoices events={events} selected={checked} disabled={saving || inherit} label={inherit ? "Family events" : "Available events"} onChange={(eventId, isChecked) => {
+              setSelected((current) => isChecked ? [...current, eventId] : current.filter((entry) => entry !== eventId));
+              setMessage("");
+            }} />
+            <div className={styles.actions}>
+              <button className={styles.primary} type="button" disabled={saving || !dirty} onClick={() => void save()}>{saving ? "Saving..." : "Save event selections"}</button>
+              <button className={styles.secondary} type="button" disabled={saving || Boolean(dirty)} onClick={() => onPrepareInvitation(selection)}>Prepare an invitation</button>
+            </div>
+          </>)}
     </div>
-    {error && <p className={styles.error} role="alert">{error}</p>}{message && <p className={styles.success} role="status">{message}</p>}
-    {subjectId && (loading ? <p role="status">Loading event eligibility…</p> : events.length ? <>
-      {subjectType === "GUEST" && inheritsFamily && <p className={styles.notice}>This guest inherits the family default. Saving a change creates an individual override.</p>}
-      <div className={styles.editorForm}>{events.map((event) => <label key={event.id}><span><input type="checkbox" checked={selectedEventIds.includes(event.id)} disabled={saving} onChange={(change) => setSelectedEventIds((current) => change.target.checked ? [...current, event.id] : current.filter((id) => id !== event.id))} /> {event.title}</span></label>)}</div>
-      <div className={styles.actions}><button className={styles.secondary} type="button" disabled={saving} onClick={() => void save()}>Save event assignments</button>{subjectType === "GUEST" && !inheritsFamily && <button className={styles.secondary} type="button" disabled={saving} onClick={() => void save(true)}>Use family defaults</button>}</div>
-    </> : <p className={styles.notice}>Publish at least one event before assigning guest eligibility.</p>)}
-  </fieldset>;
+  </section>;
 }

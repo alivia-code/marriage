@@ -7,7 +7,7 @@ import { FamilyGroupModel } from "@/server/db/models/family-group";
 import { GuestModel } from "@/server/db/models/guest";
 import { errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
-import { requireWeddingAdmin } from "@/modules/website/services/website-access";
+import { requireWeddingPlanner } from "@/modules/website/services/website-access";
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
 const guestSchema = z.object({
@@ -22,7 +22,7 @@ const guestSchema = z.object({
 export async function GET(request: NextRequest, { params }: RouteProps) {
   try {
     const { weddingId } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     const guests = await GuestModel.find({ weddingId, status: "ACTIVE" }).sort({ fullName: 1 }).select("fullName phoneNumber email familyGroupId notes side createdAt").lean();
     return NextResponse.json({ success: true, message: "Guests loaded", data: { guests } });
   } catch (error) { return errorResponse(error); }
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
   try {
     assertSameOrigin(request);
     const { weddingId } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     const input = guestSchema.parse(await readJson(request));
     const familyGroupId = input.familyGroupId ? new Types.ObjectId(input.familyGroupId) : undefined;
     if (familyGroupId && !(await FamilyGroupModel.exists({ _id: familyGroupId, weddingId }))) {

@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { assertSameOrigin } from "@/server/auth/session";
-import { requireWeddingAdmin } from "@/modules/website/services/website-access";
+import { requireWeddingPlanner } from "@/modules/website/services/website-access";
 import { FamilyGroupModel } from "@/server/db/models/family-group";
 import { GuestEventAssignmentModel } from "@/server/db/models/guest-event-assignment";
 import { GuestModel } from "@/server/db/models/guest";
@@ -10,6 +10,7 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
 import { resolveEligibleEventIds, type EventEligibilityAssignment } from "@/modules/guests/domain/event-eligibility";
+import { getEligibleEventsForGuests } from "@/modules/guests/services/event-assignments";
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
 const subjectSchema = z.object({ subjectType: z.enum(["GUEST", "FAMILY"]), subjectId: z.string().regex(/^[a-f\d]{24}$/i) });
@@ -30,7 +31,7 @@ async function validateSubject(weddingId: string, subjectType: "GUEST" | "FAMILY
 export async function GET(request: NextRequest, { params }: RouteProps) {
   try {
     const { weddingId } = await params;
-    await requireWeddingAdmin(request, weddingId);
+    await requireWeddingPlanner(request, weddingId);
     const subject = subjectSchema.parse(Object.fromEntries(request.nextUrl.searchParams.entries()));
     const subjectRecord = await validateSubject(weddingId, subject.subjectType, subject.subjectId);
     const familyGroupId = subjectRecord.familyGroupId?.toString();
@@ -48,7 +49,8 @@ export async function GET(request: NextRequest, { params }: RouteProps) {
       eventId: assignment.eventId,
       isEligible: assignment.isEligible,
     }));
-    const assignedEventIds = [...resolveEligibleEventIds(events.map((event) => event.eventKey), {
+    const eventIds = events.map((event) => event.eventKey);
+    const assignedEventIds = [...resolveEligibleEventIds(eventIds, {
       subjectType: subject.subjectType,
       subjectId: subjectRecord.id.toString(),
       ...(subject.subjectType === "GUEST" ? { familyGroupId } : {}),
@@ -56,6 +58,7 @@ export async function GET(request: NextRequest, { params }: RouteProps) {
     const hasIndividualAssignments = subject.subjectType === "GUEST" && assignments.some((assignment) => assignment.subjectType === "GUEST");
     return NextResponse.json({ success: true, message: "Event assignments loaded", data: {
       assignedEventIds,
+      familyEventIds: familyGroupId ? [...resolveEligibleEventIds(eventIds, { subjectType: "FAMILY", subjectId: familyGroupId }, eligibilityAssignments)] : [],
       inheritsFamily: subject.subjectType === "GUEST" && Boolean(familyGroupId) && !hasIndividualAssignments,
       events: events.map((event) => ({ id: event.eventKey, title: event.publishedData?.title ?? "Wedding event", date: event.publishedData?.date ?? "" })),
     } });
@@ -66,11 +69,12 @@ export async function PUT(request: NextRequest, { params }: RouteProps) {
   try {
     assertSameOrigin(request);
     const { weddingId } = await params;
-    const { account } = await requireWeddingAdmin(request, weddingId);
+    const { account } = await requireWeddingPlanner(request, weddingId);
     const input = updateSchema.parse(await readJson(request));
     if (new Set(input.eventIds).size !== input.eventIds.length) throw new ApiError({ code: "DUPLICATE_EVENTS", message: "Each event may only be selected once.", status: 422 });
     if (input.inheritFamily && input.subjectType !== "GUEST") throw new ApiError({ code: "INVALID_INHERITANCE", message: "Only an individual guest can inherit family event defaults.", status: 422 });
     const subject = await validateSubject(weddingId, input.subjectType, input.subjectId);
+    if (input.inheritFamily && !subject.familyGroupId) throw new ApiError({ code: "FAMILY_REQUIRED", message: "Add this guest to a family group before using family defaults.", status: 422 });
     const events = await WeddingEventModel.find({ weddingId, isPublished: true }).select("eventKey").lean();
     const publishedIds = new Set(events.map((event) => event.eventKey));
     if (input.eventIds.some((eventId) => !publishedIds.has(eventId))) throw new ApiError({ code: "INVALID_EVENTS", message: "Assignments can include only currently published events.", status: 422 });
@@ -87,6 +91,9 @@ export async function PUT(request: NextRequest, { params }: RouteProps) {
         }
       });
     } finally { await session.endSession(); }
-    return NextResponse.json({ success: true, message: input.inheritFamily ? "Guest will use family event defaults." : "Event assignments saved.", data: { assignedEventIds: input.inheritFamily ? [] : input.eventIds, inheritsFamily: Boolean(input.inheritFamily) } });
+    const assignedEventIds = input.inheritFamily
+      ? [...((await getEligibleEventsForGuests(weddingId, [subject.id])).get(input.subjectId) ?? [])]
+      : input.eventIds;
+    return NextResponse.json({ success: true, message: input.inheritFamily ? "Guest will use family event defaults." : "Event assignments saved.", data: { assignedEventIds, inheritsFamily: Boolean(input.inheritFamily) } });
   } catch (error) { return errorResponse(error); }
 }

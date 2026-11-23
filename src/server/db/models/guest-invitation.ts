@@ -11,6 +11,8 @@ const guestInvitationSchema = new Schema({
   expiresAt: { type: Date },
   approvedBy: { type: Schema.Types.ObjectId, ref: "Account" },
   approvedAt: { type: Date },
+  approvedEmailFingerprint: { type: String, select: false },
+  approvedEmails: { type: [String], default: undefined, select: false },
   sentAt: { type: Date },
   rsvpSubmittedAt: { type: Date },
   revokedAt: { type: Date },

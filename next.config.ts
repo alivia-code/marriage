@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     const privateNoStore = [{ key: "Cache-Control", value: "private, no-store, max-age=0" }];
     return [
       { source: "/wedding-invitation/:path*", headers: privateNoStore },
+      { source: "/wedding-admin-invitation/:path*", headers: privateNoStore },
       { source: "/api/v1/guest/invitation/:path*", headers: privateNoStore },
     ];
   },
