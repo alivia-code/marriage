@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/wedding-invitation/:path*", headers: privateNoStore },
       { source: "/wedding-admin-invitation/:path*", headers: privateNoStore },
+      { source: "/reset-password/:path*", headers: privateNoStore },
       { source: "/api/v1/guest/invitation/:path*", headers: privateNoStore },
     ];
   },
