@@ -139,7 +139,7 @@ export function DashboardClient({ budgetPage = false }: { budgetPage?: boolean }
   const preview = admin && draft ? `/dashboard/website/preview/${wedding!.id}` : undefined;
   const publicUrl = wedding?.websiteVisibility === "PUBLIC" ? `/w/${wedding.slug}` : undefined;
   return (
-    <DashboardShell section={section} budgetPage={budgetPage} title={wedding?.weddingTitle ?? (account?.fullName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} hasWedding={Boolean(wedding)} preview={preview} publicUrl={publicUrl} signingOut={saving} onSignOut={() => void logout()} confirmBudgetNavigation={confirmBudgetNavigation}>
+    <DashboardShell section={section} budgetPage={budgetPage} title={wedding?.weddingTitle ?? (account?.fullName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} hasWedding={Boolean(wedding)} preview={preview} publicUrl={publicUrl} showRecoveryCode={Boolean(account?.phoneNumber && !account.email)} signingOut={saving} onSignOut={() => void logout()} confirmBudgetNavigation={confirmBudgetNavigation}>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
       {!workspaceLoaded && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}

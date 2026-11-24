@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "@/modules/dashboard/styles/dashboard.module.css";
 import { workspaceInvitationReturnPath } from "../workspace-invitation-return";
+import { RecoveryCodeCard } from "./recovery-code-card";
 
 export function AuthForm({ mode, googleEnabled, linkGoogle = false, initialReturnTo }: {
   mode: "login" | "register"; googleEnabled: boolean; linkGoogle?: boolean; initialReturnTo?: string;
@@ -17,6 +18,7 @@ export function AuthForm({ mode, googleEnabled, linkGoogle = false, initialRetur
   const [returnTo, setReturnTo] = useState(initialReturnTo ?? "");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [recovery, setRecovery] = useState<{ code: string; target: string } | null>(null);
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const authError = query.get("auth_error");
@@ -49,7 +51,7 @@ export function AuthForm({ mode, googleEnabled, linkGoogle = false, initialRetur
       const result = await response.json() as {
         success: boolean;
         message?: string;
-        data?: { returnTo?: string };
+        data?: { returnTo?: string; recoveryCode?: string };
         errors?: { fieldErrors?: { confirmPassword?: string[] } };
       };
       const passwordMismatch = result.errors?.fieldErrors?.confirmPassword?.[0];
@@ -61,6 +63,10 @@ export function AuthForm({ mode, googleEnabled, linkGoogle = false, initialRetur
       if (!response.ok || !result.success) throw new Error(result.message ?? "Unable to continue. Please check your details.");
       const nextPath = linkGoogle ? result.data?.returnTo ?? "" : returnTo;
       const target = workspaceInvitationReturnPath(nextPath) || "/dashboard";
+      if (result.data?.recoveryCode) {
+        setRecovery({ code: result.data.recoveryCode, target });
+        return;
+      }
       router.replace(target);
       router.refresh();
     } catch (reason) {
@@ -71,6 +77,8 @@ export function AuthForm({ mode, googleEnabled, linkGoogle = false, initialRetur
       setBusy(false);
     }
   }
+
+  if (recovery) return <RecoveryCodeCard code={recovery.code} onDone={() => window.location.replace(recovery.target)} />;
 
   return (
     <main className={styles.authPage}>

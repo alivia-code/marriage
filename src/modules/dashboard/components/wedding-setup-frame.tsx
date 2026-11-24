@@ -9,9 +9,10 @@ export function SetupIcon({ name }: { name: string }) {
   return <span className={`material-symbols-outlined ${styles.icon}`} aria-hidden="true">{name}</span>;
 }
 
-export function WeddingSetupFrame({ name, onboarding, children }: {
+export function WeddingSetupFrame({ name, onboarding, showRecoveryCode, children }: {
   name?: string;
   onboarding?: boolean;
+  showRecoveryCode?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -40,6 +41,7 @@ export function WeddingSetupFrame({ name, onboarding, children }: {
         </span>
         {name && <div className={styles.account}>
           {!onboarding && <span className={styles.accountName}><span className={styles.avatar} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>{name}</span>}
+          {showRecoveryCode && <a href="/account/recovery-code" target="_blank" rel="noreferrer" aria-label="Recovery code (opens in a new tab)">Recovery code</a>}
           <button className={styles.signOut} type="button" onClick={() => void signOut()} disabled={signingOut}>{signingOut ? "Signing out…" : "Sign Out"}</button>
         </div>}
       </div>

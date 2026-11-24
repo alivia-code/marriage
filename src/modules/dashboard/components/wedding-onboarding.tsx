@@ -109,7 +109,7 @@ export function WeddingOnboarding({ account }: { account: WorkspaceAccount }) {
   const previewDate = validDate.success ? dateFormat.format(new Date(`${validDate.data}T00:00:00Z`)) : null;
   const fieldMessages = { ...errors, weddingDate: dateError };
 
-  return <WeddingSetupFrame name={account.fullName} onboarding>
+  return <WeddingSetupFrame name={account.fullName} onboarding showRecoveryCode={Boolean(account.phoneNumber && !account.email)}>
     <main className={styles.onboarding}>
       <div className={styles.intro}>
         <p className={styles.eyebrow}>Bespoke Bridal Atelier</p>

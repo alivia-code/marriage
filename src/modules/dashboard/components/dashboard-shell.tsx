@@ -58,9 +58,9 @@ export function WorkspaceIcon({ name }: { name: string }) {
   return <span className={`material-symbols-outlined ${styles.icon}`} aria-hidden="true">{name}</span>;
 }
 
-export function DashboardShell({ section, budgetPage, title, location, admin, hasWedding, preview, publicUrl, signingOut, onSignOut, confirmBudgetNavigation, children }: {
+export function DashboardShell({ section, budgetPage, title, location, admin, hasWedding, preview, publicUrl, showRecoveryCode, signingOut, onSignOut, confirmBudgetNavigation, children }: {
   section: WorkspaceSection; budgetPage: boolean; title: string; location: string; admin: boolean; hasWedding: boolean; preview?: string; publicUrl?: string;
-  signingOut: boolean; onSignOut: () => void; confirmBudgetNavigation: () => boolean; children: ReactNode;
+  showRecoveryCode: boolean; signingOut: boolean; onSignOut: () => void; confirmBudgetNavigation: () => boolean; children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const eventsView = section === "events" && hasWedding;
@@ -101,6 +101,9 @@ export function DashboardShell({ section, budgetPage, title, location, admin, ha
         ))}
         {!eventsView && hasWedding && <a href="/dashboard/overview"><WorkspaceIcon name="favorite" />Wedding Overview</a>}
         {!eventsView && publicUrl && <a href={publicUrl}><WorkspaceIcon name="open_in_new" />Guest Wedding Website</a>}
+        {showRecoveryCode && <a href="/account/recovery-code" target="_blank" rel="noreferrer" aria-label="Recovery code (opens in a new tab)" onClick={() => setMenuOpen(false)}>
+          <WorkspaceIcon name="lock" />Recovery code
+        </a>}
       </nav>
       {!eventsView && <div className={styles.sidebarFooter}>
         <span className={styles.avatar} aria-hidden="true">{title.trim().charAt(0).toUpperCase() || "M"}</span>

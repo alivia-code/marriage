@@ -54,6 +54,7 @@
 .secondary:disabled { cursor: not-allowed; opacity: .55; }
 .authSwitch { margin-top: 1.5rem; font-size: .85rem; }
 .authSwitch a { color: #742f40; }
+.recoveryCode { display: block; overflow-wrap: anywhere; padding: .85rem; background: #f5ece7; color: #58192a; font-size: 1rem; }
 .optional,
 .integrationNote { color: #6e5359; font-size: .78rem; font-weight: 400; }
 .error { padding: .75rem; border-left: 3px solid #9d283b; background: #fff0f0; color: #741a2a; font-size: .84rem; }

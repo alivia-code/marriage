@@ -54,9 +54,10 @@ export function assertSameOrigin(request: Request) {
   }
 }
 
-export async function enforceAuthRateLimit(request: Request, action: "login" | "register" | "guest-rsvp" | "guest-music" | "admin-invite" | "password-reset", identifier: string, limit: number) {
+export async function enforceAuthRateLimit(request: Request, action: "login" | "register" | "guest-rsvp" | "guest-music" | "admin-invite" | "password-reset" | "recovery-code" | "recovery-code-generate", identifier: string, limit: number, scope: "pair" | "identifier" = "pair") {
   const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const key = hashToken(`${action}:${identifier.trim().toLowerCase()}:${forwardedFor}`);
+  const normalized = identifier.trim().toLowerCase();
+  const key = hashToken(scope === "identifier" ? `${action}:identifier:${normalized}` : `${action}:${normalized}:${forwardedFor}`);
   const now = new Date();
   const windowMs = 15 * 60 * 1000;
   await AuthRateLimitModel.updateOne(

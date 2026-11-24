@@ -226,6 +226,13 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - An atomic MongoDB claim and a task-and-due-date Resend key prevent duplicate sends. A definite rejection releases the claim for a later eligible run. Uncertain delivery keeps the claim.
 - Verified the password-reset and reminder opt-in journey in mobile Chromium with an isolated account and a mail stub. Lint, typecheck, all 51 tests, and the production build passed.
 
+### 31. Phone-only account recovery
+
+- Phone-only signups receive a one-time recovery code to save securely. Existing phone-only accounts can generate or replace a code after confirming their password.
+- Password recovery uses the mobile number and code. The server stores only a hash, limits attempts, and atomically replaces the used code and revokes existing sessions on reset. Email recovery remains available.
+- Regression tests cover issuance, password confirmation, concurrent resets, session revocation, and per-phone throttling across IP addresses. No SMS provider or new deployment configuration is required.
+- Verified mobile signup and reset, desktop code replacement, and old session revocation in Chromium against Atlas with one isolated QA account. Lint, typecheck, all 55 tests, and the production build passed.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

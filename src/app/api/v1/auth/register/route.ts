@@ -6,6 +6,7 @@ import { AccountModel } from "@/server/db/models/account";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { assertSameOrigin, createSession, enforceAuthRateLimit } from "@/server/auth/session";
 import { readJson } from "@/server/http/read-json";
+import { issueRecoveryCode } from "@/modules/auth/services/recovery-code";
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(1).max(120),
@@ -24,13 +25,18 @@ export async function POST(request: Request) {
     const email = input.email || undefined;
     const collision = await AccountModel.exists({ $or: [{ phoneNumber: input.phoneNumber }, ...(email ? [{ email }] : [])] });
     if (collision) throw new ApiError({ code: "ACCOUNT_EXISTS", message: "An account already uses that phone number or email.", status: 409 });
+    const recovery = email ? undefined : issueRecoveryCode();
     const account = await AccountModel.create({
       fullName: input.fullName,
       phoneNumber: input.phoneNumber,
       ...(email ? { email } : {}),
+      ...(recovery ? { recoveryCodeHash: recovery.hash } : {}),
       passwordHash: await argon2.hash(input.password, { type: argon2.argon2id }),
     });
-    const response = NextResponse.json({ success: true, message: "Account created successfully", data: { user: { id: account.id, fullName: account.fullName, phoneNumber: account.phoneNumber, email: account.email } } }, { status: 201 });
+    const response = NextResponse.json({ success: true, message: "Account created successfully", data: {
+      user: { id: account.id, fullName: account.fullName, phoneNumber: account.phoneNumber, email: account.email },
+      ...(recovery ? { recoveryCode: recovery.code } : {}),
+    } }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
     await createSession(account.id, response);
     return response;
   } catch (error) {

@@ -8,7 +8,7 @@ export type WeddingSummary = {
   role: "ADMIN" | "MANAGER";
 };
 
-export type WorkspaceAccount = { id: string; fullName: string; phoneNumber?: string | null };
+export type WorkspaceAccount = { id: string; fullName: string; phoneNumber?: string | null; email?: string | null };
 
 export async function workspaceApi<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {

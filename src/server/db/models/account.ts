@@ -7,6 +7,7 @@ const accountSchema = new Schema({
   emailVerifiedFor: { type: String, select: false },
   googleSubject: { type: String, unique: true, sparse: true, select: false },
   passwordHash: { type: String, select: false },
+  recoveryCodeHash: { type: String, select: false },
   accountStatus: { type: String, enum: ["ACTIVE", "SUSPENDED"], default: "ACTIVE", required: true },
 }, { timestamps: true, collection: "users" });
 
