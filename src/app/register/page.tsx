@@ -1,3 +1,4 @@
+import { googleSignInEnabled } from "@/config/env";
 import { AuthForm } from "@/modules/auth/components/auth-form";
 import { redirectAuthenticatedUser } from "@/server/auth/redirect-authenticated-user";
 
@@ -6,5 +7,5 @@ export const dynamic = "force-dynamic";
 
 export default async function RegisterPage() {
   await redirectAuthenticatedUser();
-  return <AuthForm mode="register" />;
+  return <AuthForm mode="register" googleEnabled={googleSignInEnabled} />;
 }

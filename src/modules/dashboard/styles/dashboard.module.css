@@ -103,6 +103,8 @@
 .guestInvitationHeading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .65rem; overflow-wrap: anywhere; }
 .guestInvitationLink { padding-top: 1rem; border-top: 1px solid #eadde0; }
 .guestInvitationLink .actions { margin-top: 0; }
+.whatsappShare { display: inline-flex; align-items: center; text-decoration: none; }
+.whatsappShare:hover { text-decoration: underline; }
 
 .memberList { display: grid; gap: .55rem; margin: 0 0 1.65rem; padding: 0; list-style: none; }
 .memberList li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; padding: .75rem .9rem; border: 1px solid #ecdedb; border-radius: .55rem; }

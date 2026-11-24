@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "@/modules/dashboard/styles/dashboard.module.css";
+import { workspaceInvitationReturnPath } from "../workspace-invitation-return";
 
-export function PasswordRecoveryForm({ token }: { token?: string }) {
+export function PasswordRecoveryForm({ token, returnTo }: { token?: string; returnTo: string }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -20,13 +21,17 @@ export function PasswordRecoveryForm({ token }: { token?: string }) {
     setBusy(true); setError(""); setMessage("");
     const form = new FormData(event.currentTarget);
     const payload = token
-      ? { token, password: String(form.get("password")), confirmPassword: String(form.get("confirmPassword")) }
-      : { identifier: String(form.get("identifier")) };
+      ? { token, password: String(form.get("password")), confirmPassword: String(form.get("confirmPassword")), returnTo }
+      : { identifier: String(form.get("identifier")), returnTo };
     try {
       const response = await fetch(token ? "/api/v1/auth/password/reset" : "/api/v1/auth/password/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const result = await response.json() as { success: boolean; message?: string };
+      const result = await response.json() as { success: boolean; message?: string; data?: { returnTo?: string } };
       if (!response.ok || !result.success) throw new Error(result.message ?? "Password recovery could not be completed.");
-      if (token) { setMessage("Password reset successfully. Opening your wedding workspace…"); router.replace("/dashboard"); router.refresh(); }
+      if (token) {
+        setMessage("Password reset successfully. Taking you to the next step…");
+        router.replace(workspaceInvitationReturnPath(result.data?.returnTo) || "/dashboard");
+        router.refresh();
+      }
       else setMessage(result.message ?? "If an active account uses that email and email delivery succeeds, reset instructions will be sent.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Password recovery could not be completed."); }
     finally { setBusy(false); }
@@ -41,6 +46,6 @@ export function PasswordRecoveryForm({ token }: { token?: string }) {
       {error && <p className={styles.error} role="alert">{error}</p>}{message && <p className={styles.success} role="status">{message}</p>}
       <button className={styles.primary} disabled={!ready || busy} type="submit">{busy ? "Please wait…" : token ? "Reset password" : "Send reset instructions"}</button>
     </form>
-    <p className={styles.authSwitch}><a href="/login">Return to sign in</a></p>
+    <p className={styles.authSwitch}><a href={`/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Return to sign in</a></p>
   </section></main>;
 }

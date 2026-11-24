@@ -26,8 +26,8 @@ const parsedEnvironment = environmentSchema.safeParse({
   MONGODB_URI: process.env.MONGODB_URI,
   // Avoid Next.js inlining the email link origin from the build environment.
   NEXT_PUBLIC_APP_URL: Reflect.get(process.env, "NEXT_PUBLIC_APP_URL"),
-  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
-  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID?.trim() || undefined,
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET?.trim() || undefined,
   RESEND_API_KEY: process.env.RESEND_API_KEY?.trim() || undefined,
   RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL?.trim() || undefined,
   OTP_PROVIDER_API_KEY: process.env.OTP_PROVIDER_API_KEY,
@@ -41,10 +41,7 @@ if (!parsedEnvironment.success) {
 
 export const env = parsedEnvironment.data;
 
-const googleConfiguration = [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET];
-if (googleConfiguration.some(Boolean) && !googleConfiguration.every(Boolean)) {
-  throw new Error("Google OAuth requires both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.");
-}
+export const googleSignInEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 const resendConfiguration = [env.RESEND_API_KEY, env.RESEND_FROM_EMAIL];
 if (resendConfiguration.some(Boolean) && !resendConfiguration.every(Boolean)) {
   throw new Error("Resend email requires both RESEND_API_KEY and RESEND_FROM_EMAIL.");

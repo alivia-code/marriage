@@ -193,6 +193,24 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Older website drafts and publications retain independent artwork. Retired upload references are skipped so stories, events, themes, and RSVPs still work. Existing database records and stored objects were left in place.
 - Verified retired routes return 404 and legacy drafts, publishing, theme switching, and mobile RSVPs work in Chromium with isolated Atlas records. Lint, typecheck, all 28 tests, and the production build passed.
 
+### 26. Google OAuth account linking
+
+- Existing accounts with third-party email addresses require their Make My Marriage password before linking a new Google identity. The short-lived confirmation is scoped to the matching account and retains the workspace invitation return path.
+- Previously linked Google accounts, new account phone completion, and existing roles and sessions are preserved. Google sign-in appears only when both client credentials are configured.
+- Route regression tests cover successful linking, rejected proof, concurrent account changes, Google-hosted emails, and invitation redirects. Live Google verification requires a configured OAuth client and matching application origin.
+
+### 27. WhatsApp guest invitation sharing
+
+- Admins can open WhatsApp with a personalized message and the active invitation link after approval. WhatsApp lets the Admin choose the contact and send the message.
+- Sharing uses the existing secure link and leaves email delivery, RSVP, replacement, and revocation on their existing paths.
+- Fixed a transaction option that prevented Admins from replacing an approved link. Desktop and mobile Chromium verified the WhatsApp message, Admin and Manager permissions, link replacement and revocation, and RSVP persistence. Lint, typecheck, 43 tests, and the production build passed.
+
+### 29. Invitation reuse and password recovery
+
+- Admins can verify and reuse an active invitation URL from the original email or a saved copy after reloading the dashboard. Verification matches the stored token hash and leaves the original link active.
+- Password recovery from Google account linking carries the validated workspace invitation path in the reset email and uses it after a successful reset.
+- Regression tests cover token matching, Admin access, and safe reset destinations. Chromium verified post-email link reuse after reload, RSVP, and revocation with a Resend stub. Lint, typecheck, all 47 tests, and the production build passed.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

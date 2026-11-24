@@ -10,8 +10,9 @@ import { PasswordResetTokenModel } from "@/server/db/models/password-reset-token
 import { SessionModel } from "@/server/db/models/session";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
+import { workspaceInvitationReturnPath } from "@/modules/auth/workspace-invitation-return";
 
-const schema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: z.string().min(12).max(128), confirmPassword: z.string() }).refine((value) => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "Passwords must match." });
+const schema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: z.string().min(12).max(128), confirmPassword: z.string(), returnTo: z.string().max(100).optional() }).refine((value) => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "Passwords must match." });
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function POST(request: NextRequest) {
@@ -35,7 +36,8 @@ export async function POST(request: NextRequest) {
       });
     } finally { await session.endSession(); }
     if (!accountId) throw new ApiError({ code: "PASSWORD_RESET_FAILED", message: "Password could not be reset.", status: 500 });
-    const response = NextResponse.json({ success: true, message: "Password reset successfully", data: {} });
+    const returnTo = workspaceInvitationReturnPath(input.returnTo);
+    const response = NextResponse.json({ success: true, message: "Password reset successfully", data: { returnTo } });
     await createSession(accountId.toString(), response);
     return response;
   } catch (error) { return errorResponse(error); }

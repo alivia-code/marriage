@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { googleSignInEnabled } from "@/config/env";
 import { WorkspacePreview } from "@/modules/marketing/components/workspace-preview";
 import styles from "@/modules/marketing/styles/public-landing-page.module.css";
 import { redirectAuthenticatedUser } from "@/server/auth/redirect-authenticated-user";
@@ -117,10 +118,12 @@ export default async function HomePage() {
             <Link className={styles.primaryButton} href="/login">Sign in</Link>
             <Link className={styles.secondaryButton} href="/register">Create an account</Link>
           </div>
-          <div className={styles.entryDivider}><span>or</span></div>
-          <a className={styles.googleLink} href="/api/v1/auth/google/start">
-            <span className={styles.googleMark} aria-hidden="true">G</span> Continue with Google
-          </a>
+          {googleSignInEnabled && <>
+            <div className={styles.entryDivider}><span>or</span></div>
+            <a className={styles.googleLink} href="/api/v1/auth/google/start">
+              <span className={styles.googleMark} aria-hidden="true">G</span> Continue with Google
+            </a>
+          </>}
         </div>
       </section>
 

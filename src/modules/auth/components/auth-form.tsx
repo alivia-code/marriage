@@ -4,24 +4,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "@/modules/dashboard/styles/dashboard.module.css";
+import { workspaceInvitationReturnPath } from "../workspace-invitation-return";
 
-export function AuthForm({ mode }: { mode: "login" | "register" }) {
+export function AuthForm({ mode, googleEnabled, linkGoogle = false, initialReturnTo }: {
+  mode: "login" | "register"; googleEnabled: boolean; linkGoogle?: boolean; initialReturnTo?: string;
+}) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmationError, setConfirmationError] = useState("");
-  const [returnTo, setReturnTo] = useState("");
+  const [returnTo, setReturnTo] = useState(initialReturnTo ?? "");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const authError = query.get("auth_error");
     if (authError) setError(authError);
-    const requestedReturnTo = query.get("return_to") ?? "";
-    if (/^\/wedding-admin-invitation\/[A-Za-z0-9_-]{43}$/.test(requestedReturnTo)) setReturnTo(requestedReturnTo);
+    setReturnTo(initialReturnTo ?? workspaceInvitationReturnPath(query.get("return_to")));
     setReady(true);
-  }, []);
+  }, [initialReturnTo]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ready) return;
@@ -31,7 +33,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const payload = mode === "login"
-      ? { identifier: String(form.get("identifier")), password: String(form.get("password")) }
+      ? { identifier: String(form.get("identifier")), password: String(form.get("password")), ...(linkGoogle ? { linkGoogle: true } : {}) }
       : { fullName: String(form.get("fullName")), phoneNumber: String(form.get("phoneNumber")), email: String(form.get("email") ?? ""), password: String(form.get("password")), confirmPassword: String(form.get("confirmPassword")) };
     try {
       const response = await fetch(`/api/v1/auth/${mode}`, {
@@ -47,6 +49,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       const result = await response.json() as {
         success: boolean;
         message?: string;
+        data?: { returnTo?: string };
         errors?: { fieldErrors?: { confirmPassword?: string[] } };
       };
       const passwordMismatch = result.errors?.fieldErrors?.confirmPassword?.[0];
@@ -56,7 +59,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         return;
       }
       if (!response.ok || !result.success) throw new Error(result.message ?? "Unable to continue. Please check your details.");
-      const target = /^\/wedding-admin-invitation\/[A-Za-z0-9_-]{43}$/.test(returnTo) ? returnTo : "/dashboard";
+      const nextPath = linkGoogle ? result.data?.returnTo ?? "" : returnTo;
+      const target = workspaceInvitationReturnPath(nextPath) || "/dashboard";
       router.replace(target);
       router.refresh();
     } catch (reason) {
@@ -73,8 +77,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       <section className={styles.authCard} aria-labelledby="auth-title">
         <Link className={styles.authClose} href="/" aria-label="Close and return to the homepage">×</Link>
         <p className={styles.kicker}>Make My Marriage</p>
-        <h1 id="auth-title">{mode === "login" ? "Welcome Back" : "Start Your Journey"}</h1>
-        <p>{mode === "login" ? "Sign in to continue planning your celebration." : "Create your account and bring your wedding plans together."}</p>
+        <h1 id="auth-title">{linkGoogle ? "Link your Google account" : mode === "login" ? "Welcome Back" : "Start Your Journey"}</h1>
+        <p>{linkGoogle
+          ? "Enter the password for your existing Make My Marriage account to confirm you own it and link Google sign-in."
+          : mode === "login" ? "Sign in to continue planning your celebration." : "Create your account and bring your wedding plans together."}</p>
         <form className={styles.form} method="post" onSubmit={submit} onChange={(event) => {
           if (event.target instanceof HTMLInputElement && ["password", "confirmPassword"].includes(event.target.name)) setConfirmationError("");
         }}>
@@ -91,12 +97,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             <button className={styles.secondary} type="button" aria-pressed={showConfirmation} onClick={() => setShowConfirmation((visible) => !visible)}>{showConfirmation ? "Hide confirmation" : "Show confirmation"}</button>
           </div>}
           {error && <p className={styles.error} role="alert">{error}</p>}
-          <button className={styles.primary} disabled={!ready || busy} type="submit">{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
+          <button className={styles.primary} disabled={!ready || busy} type="submit">{busy ? "Please wait…" : linkGoogle ? "Link Google and sign in" : mode === "login" ? "Sign in" : "Create account"}</button>
         </form>
-        <p className={styles.authSwitch}><a href={`/api/v1/auth/google/start${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Continue with Google</a></p>
-        {mode === "login" && <p className={styles.authSwitch}><a href="/forgot-password">Forgot password?</a></p>}
-        <p className={styles.authSwitch}>{mode === "login" ? <>New here? <a href={`/register${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Create an account</a></> : <>Already have an account? <a href={`/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Sign in</a></>}</p>
-        <p className={styles.integrationNote}>Google sign-in requires configured OAuth credentials. Mobile OTP requires a selected provider.</p>
+        {googleEnabled && !linkGoogle && <p className={styles.authSwitch}><a href={`/api/v1/auth/google/start${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Continue with Google</a></p>}
+        {mode === "login" && <p className={styles.authSwitch}><a href={`/forgot-password${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Forgot password?</a></p>}
+        <p className={styles.authSwitch}>{linkGoogle
+          ? <a href={`/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Sign in without linking Google</a>
+          : mode === "login" ? <>New here? <a href={`/register${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Create an account</a></> : <>Already have an account? <a href={`/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}>Sign in</a></>}</p>
       </section>
     </main>
   );

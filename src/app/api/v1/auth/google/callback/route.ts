@@ -2,26 +2,30 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { env } from "@/config/env";
-import { AccountModel } from "@/server/db/models/account";
 import { connectToDatabase } from "@/server/db/mongodb";
 import { createSession } from "@/server/auth/session";
+import { createGoogleLink, googleLinkCookie, googleLinkCookieOptions, googleReturnPath, resolveGoogleAccount } from "@/modules/auth/services/google-account-link";
 
 const cookieName = "mmm_google_state";
 const verifierCookieName = "mmm_google_verifier";
 const returnCookieName = "mmm_google_return";
 const callbackPath = "/api/v1/auth/google/callback";
 const tokenSchema = z.object({ access_token: z.string().min(1), token_type: z.string().min(1) });
-const userSchema = z.object({ sub: z.string().min(1), email: z.string().email().max(254), email_verified: z.boolean(), name: z.string().trim().min(1).max(120).optional() });
+const userSchema = z.object({
+  sub: z.string().min(1).max(255),
+  email: z.email().max(254),
+  email_verified: z.literal(true),
+  hd: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+});
 
 function safeStateMatches(expected: string | undefined, actual: string | null) {
-  if (!expected || !actual || expected.length !== actual.length) return false;
+  if (!expected || !actual || !/^[A-Za-z0-9_-]{43}$/.test(actual) || !/^[A-Za-z0-9_-]{43}$/.test(expected)) return false;
   return timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
 }
 
-function loginRedirect(request: NextRequest, message?: string) {
-  const url = new URL("/login", env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin);
-  if (message) url.searchParams.set("auth_error", message);
-  const response = NextResponse.redirect(url);
+function redirectAndClearOAuth(url: URL) {
+  const response = NextResponse.redirect(url, { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
   response.cookies.set(cookieName, "", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: callbackPath, maxAge: 0 });
   response.cookies.set(verifierCookieName, "", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: callbackPath, maxAge: 0 });
   response.cookies.set(returnCookieName, "", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: callbackPath, maxAge: 0 });
@@ -29,13 +33,26 @@ function loginRedirect(request: NextRequest, message?: string) {
 }
 
 export async function GET(request: NextRequest) {
+  const baseUrl = (env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/$/, "");
+  const returnTo = googleReturnPath(request.cookies.get(returnCookieName)?.value);
+  function loginRedirect(message?: string) {
+    const url = new URL("/login", baseUrl);
+    if (message) url.searchParams.set("auth_error", message);
+    if (returnTo) url.searchParams.set("return_to", returnTo);
+    return url;
+  }
+  function fail(message: string) {
+    const response = redirectAndClearOAuth(loginRedirect(message));
+    response.cookies.set(googleLinkCookie, "", { ...googleLinkCookieOptions, maxAge: 0 });
+    return response;
+  }
+
   try {
     const { code, state, error } = Object.fromEntries(request.nextUrl.searchParams.entries());
-    if (error || !safeStateMatches(request.cookies.get(cookieName)?.value, state ?? null)) return loginRedirect(request, "Google sign-in was cancelled or could not be verified.");
-    if (!code || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return loginRedirect(request, "Google sign-in is not configured.");
+    if (error || !safeStateMatches(request.cookies.get(cookieName)?.value, state ?? null)) return fail("Google sign-in was cancelled or could not be verified.");
+    if (!code || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return fail("Google sign-in is unavailable. Please try again.");
     const verifier = request.cookies.get(verifierCookieName)?.value;
-    if (!verifier || !/^[A-Za-z0-9_-]{43}$/.test(verifier)) return loginRedirect(request, "Google sign-in could not be verified. Please try again.");
-    const baseUrl = (env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/$/, "");
+    if (!verifier || !/^[A-Za-z0-9_-]{43}$/.test(verifier)) return fail("Google sign-in could not be verified. Please try again.");
     const redirectUri = `${baseUrl}${callbackPath}`;
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -43,35 +60,26 @@ export async function GET(request: NextRequest) {
       signal: AbortSignal.timeout(10_000),
     });
     const token = tokenSchema.safeParse(await tokenResponse.json());
-    if (!tokenResponse.ok || !token.success || token.data.token_type.toLowerCase() !== "bearer") return loginRedirect(request, "Google could not verify this sign-in.");
+    if (!tokenResponse.ok || !token.success || token.data.token_type.toLowerCase() !== "bearer") return fail("Google could not verify this sign-in.");
     const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${token.data.access_token}` }, signal: AbortSignal.timeout(10_000) });
     const profile = userSchema.safeParse(await profileResponse.json());
-    if (!profileResponse.ok || !profile.success || !profile.data.email_verified) return loginRedirect(request, "A verified Google email is required to sign in.");
+    if (!profileResponse.ok || !profile.success) return fail("A verified Google email is required to sign in.");
 
     await connectToDatabase();
-    const email = profile.data.email.toLowerCase();
-    let account = await AccountModel.findOne({ googleSubject: profile.data.sub }).select("+googleSubject");
-    if (!account) {
-      account = await AccountModel.findOne({ email }).select("+googleSubject");
-      if (account?.googleSubject && account.googleSubject !== profile.data.sub) return loginRedirect(request, "This email is linked to a different Google account.");
-      if (account) {
-        account.googleSubject = profile.data.sub;
-        await account.save();
-      } else {
-        account = await AccountModel.create({ fullName: profile.data.name ?? email.split("@")[0] ?? "Google user", email, googleSubject: profile.data.sub });
-      }
+    const result = await resolveGoogleAccount(profile.data, returnTo);
+    if (result.error !== undefined) return fail(result.error);
+    if (result.pendingLink) {
+      const url = loginRedirect();
+      url.searchParams.set("google_link", "1");
+      const response = redirectAndClearOAuth(url);
+      response.cookies.set(googleLinkCookie, createGoogleLink(result.pendingLink, env.GOOGLE_CLIENT_SECRET), googleLinkCookieOptions);
+      return response;
     }
-    if (account.accountStatus !== "ACTIVE") return loginRedirect(request, "This account is unavailable.");
-    const returnTo = request.cookies.get(returnCookieName)?.value ?? "";
-    const target = /^\/wedding-admin-invitation\/[A-Za-z0-9_-]{43}$/.test(returnTo) ? returnTo : "/dashboard";
-    const dashboard = NextResponse.redirect(new URL(target, baseUrl));
-    await createSession(account.id, dashboard);
-    dashboard.cookies.set(cookieName, "", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: callbackPath, maxAge: 0 });
-    dashboard.cookies.set(verifierCookieName, "", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: callbackPath, maxAge: 0 });
-    dashboard.cookies.set(returnCookieName, "", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: callbackPath, maxAge: 0 });
-    return dashboard;
-  } catch (error) {
-    if (process.env.NODE_ENV !== "production") console.error("Google OAuth callback failed", error);
-    return loginRedirect(request, "Google sign-in could not be completed. Please try again.");
+    const response = redirectAndClearOAuth(new URL(returnTo || "/dashboard", baseUrl));
+    response.cookies.set(googleLinkCookie, "", { ...googleLinkCookieOptions, maxAge: 0 });
+    await createSession(result.accountId, response);
+    return response;
+  } catch {
+    return fail("Google sign-in could not be completed. Please try again.");
   }
 }

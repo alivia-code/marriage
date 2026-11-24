@@ -4,8 +4,9 @@ import { sendEmail } from "@/integrations/resend/client";
 import { AccountModel } from "@/server/db/models/account";
 import { PasswordResetTokenModel } from "@/server/db/models/password-reset-token";
 import { ApiError } from "@/server/errors/api-error";
+import { workspaceInvitationReturnPath } from "@/modules/auth/workspace-invitation-return";
 
-export async function emailPasswordResetIfActive(email: string) {
+export async function emailPasswordResetIfActive(email: string, returnTo?: string) {
   try {
     const account = await AccountModel.findOne({ email, accountStatus: "ACTIVE" }).select("_id").lean();
     if (!account) return;
@@ -18,6 +19,8 @@ export async function emailPasswordResetIfActive(email: string) {
     });
     // Keep prior links usable if a new email is delayed or fails. A completed reset revokes all of them.
     const url = new URL(`/reset-password/${token}`, env.NEXT_PUBLIC_APP_URL);
+    const invitation = workspaceInvitationReturnPath(returnTo);
+    if (invitation) url.searchParams.set("return_to", invitation);
     await sendEmail({
       to: email,
       subject: "Reset your Make My Marriage password",

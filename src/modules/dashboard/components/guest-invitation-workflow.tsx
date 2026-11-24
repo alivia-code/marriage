@@ -27,6 +27,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
 }) {
   const [invitations, setInvitations] = useState<Invitation[] | null>(null);
   const [links, setLinks] = useState<Record<string, string>>({});
+  const [reusingLink, setReusingLink] = useState("");
   const [approval, setApproval] = useState<(ApprovalReview & { invitationId: string }) | null>(null);
   const [eligible, setEligible] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -103,7 +104,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
         const { shareUrl } = await workspaceApi<{ shareUrl: string }>(endpoint, { method: "POST", body });
         setApproval(null);
         setLinks((current) => ({ ...current, [invitation._id]: shareUrl }));
-        setMessage(action === "approve" ? "Invitation approved. Send an email or copy the secure link." : "New link created. The previous link is no longer valid.");
+        setMessage(action === "approve" ? "Invitation approved. Send an email, share on WhatsApp, or copy the secure link." : "New link created. The previous link is no longer valid.");
       } else if (action === "send") {
         const token = new URL(links[invitation._id]).pathname.split("/").at(-1);
         const result = await workspaceApi<{ sentCount: number }>(endpoint, { method: "POST", body: JSON.stringify({ token }) });
@@ -145,9 +146,36 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
     catch { setError("Clipboard access is unavailable. Select and copy the link manually."); }
   }
 
+  async function reuseLink(event: FormEvent<HTMLFormElement>, invitationId: string) {
+    event.preventDefault();
+    if (!canApprove || saving) return;
+    setError("");
+    setMessage("");
+    const urlInput = String(new FormData(event.currentTarget).get("invitationLink") ?? "").trim();
+    let pasted: URL | null = null;
+    try { pasted = new URL(urlInput); } catch { /* Show the validation message below. */ }
+    const token = pasted && ["https:", "http:"].includes(pasted.protocol) && !pasted.username && !pasted.password
+      ? /^\/wedding-invitation\/([A-Za-z0-9_-]{43})$/.exec(pasted.pathname)?.[1]
+      : undefined;
+    if (!token) {
+      setError("Paste the original wedding invitation URL.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { shareUrl } = await workspaceApi<{ shareUrl: string }>(url + "/" + invitationId + "/share-link", {
+        method: "PUT", body: JSON.stringify({ token }),
+      });
+      setLinks((current) => ({ ...current, [invitationId]: shareUrl }));
+      setReusingLink("");
+      setMessage("Existing invitation link ready to share.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not verify the invitation link."); }
+    finally { setSaving(false); }
+  }
+
   return <section id="invitations" className={`${styles.panel} ${styles.guestFlow}`} aria-labelledby="guest-invitations-title">
     <h2 id="guest-invitations-title">Send Invitations</h2>
-    <p>Prepare an invitation using saved event selections. An Admin can approve it, then send it by email or share the link.</p>
+    <p>Prepare an invitation using saved event selections. After approval, an Admin can send it by email, share it on WhatsApp, or copy the link.</p>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {message && <p className={styles.success} role="status">{message}</p>}
     <form className={styles.editorForm} onSubmit={(event) => void prepare(event)}>
@@ -184,6 +212,9 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
         const expired = Boolean(approved && invitation.expiresAt && Date.parse(invitation.expiresAt) <= Date.now());
         const active = approved && !expired;
         const link = active ? links[invitation._id] : undefined;
+        const whatsappUrl = link && "https://wa.me/?" + new URLSearchParams({
+          text: `Hi${name ? ` ${name}` : ""}! We’d love for you to celebrate our wedding with us. Open your invitation for the details and to RSVP:\n${link}`,
+        });
         const allowance = invitation.guestAllowances?.reduce((total, item) => total + BigInt(item.headcount), BigInt(0))
           ?? BigInt(invitation.guestIds.length);
         return <li key={invitation._id}>
@@ -199,9 +230,18 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
           </div>}
           {canApprove && active && <div className={styles.actions}>
             <button className={styles.secondary} disabled={saving} type="button" onClick={() => void reviewAddresses(invitation)}>Review email recipients</button>
+            {!link && <button className={styles.secondary} disabled={saving} type="button" onClick={() => setReusingLink(invitation._id)}>Use existing link</button>}
             {!link && invitation.status === "APPROVED" && <button className={styles.secondary} disabled={saving} type="button" onClick={() => void manage(invitation, "share-link")}>Replace link</button>}
             <button className={styles.danger} disabled={saving} type="button" onClick={() => void manage(invitation, "revoke")}>Revoke</button>
           </div>}
+          {canApprove && active && !link && reusingLink === invitation._id && <form className={styles.editorForm} onSubmit={(event) => void reuseLink(event, invitation._id)}>
+            <label>Original invitation URL<input required name="invitationLink" type="url" maxLength={2048} /></label>
+            <p>Paste the URL from the original invitation email or your saved copy.</p>
+            <div className={styles.actions}>
+              <button className={styles.primary} disabled={saving} type="submit">Verify link</button>
+              <button className={styles.secondary} disabled={saving} type="button" onClick={() => setReusingLink("")}>Cancel</button>
+            </div>
+          </form>}
           {canApprove && approval?.invitationId === invitation._id && <div className={styles.recipientDetails}>
             <strong>Approve these email recipients</strong>
             {approval.recipients.length ? approval.recipients.map((recipient, index) => (
@@ -220,6 +260,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
             <div className={styles.actions}>
               <button className={styles.primary} disabled={saving} type="button" onClick={() => void manage(invitation, "send")}>Send Email</button>
               <button className={styles.secondary} type="button" onClick={() => void copyLink(link)}>Copy Link</button>
+              {whatsappUrl && !saving && <a className={`${styles.secondary} ${styles.whatsappShare}`} href={whatsappUrl} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>}
             </div>
           </div>}
         </li>;
