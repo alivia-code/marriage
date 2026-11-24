@@ -10,7 +10,7 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
 import { resolveEligibleEventIds, type EventEligibilityAssignment } from "@/modules/guests/domain/event-eligibility";
-import { getEligibleEventsForGuests } from "@/modules/guests/services/event-assignments";
+import { getEligibleEventsForGuests, replaceEventAssignments } from "@/modules/guests/services/event-assignments";
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
 const subjectSchema = z.object({ subjectType: z.enum(["GUEST", "FAMILY"]), subjectId: z.string().regex(/^[a-f\d]{24}$/i) });
@@ -81,14 +81,11 @@ export async function PUT(request: NextRequest, { params }: RouteProps) {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        await GuestEventAssignmentModel.deleteMany({ weddingId, subjectType: input.subjectType, subjectId: subject.id }, { session });
-        if (!input.inheritFamily) {
-          const selected = new Set(input.eventIds);
-          await GuestEventAssignmentModel.insertMany(events.map((event) => ({
-            weddingId, subjectType: input.subjectType, subjectId: subject.id, eventId: event.eventKey,
-            isEligible: selected.has(event.eventKey), assignedBy: account._id,
-          })), { session });
-        }
+        await replaceEventAssignments({
+          weddingId, subjectType: input.subjectType, subjectId: subject.id,
+          eventIds: input.inheritFamily ? [] : [...publishedIds], selectedIds: input.eventIds,
+          assignedBy: account._id, session,
+        });
       });
     } finally { await session.endSession(); }
     const assignedEventIds = input.inheritFamily

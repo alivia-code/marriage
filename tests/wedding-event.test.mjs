@@ -8,7 +8,7 @@ test("a draft ceremony persists with optional details blank", () => {
     weddingId: new mongoose.Types.ObjectId(),
     eventKey: "qa-event",
     draftData: {
-      id: "qa-event", title: "Reception", date: "2028-05-10", startTime: "12:00", endTime: "13:00",
+      id: "qa-event", title: "Reception", date: "2028-05-10", startTime: "12:00",
       dateLabel: "", ceremony: "", venue: "", address: "", description: "", attire: "", note: "",
     },
   });

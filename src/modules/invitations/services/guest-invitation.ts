@@ -9,6 +9,7 @@ import { WebsitePublicationModel } from "@/server/db/models/website-publication"
 import { WeddingModel } from "@/server/db/models/wedding";
 import { ApiError } from "@/server/errors/api-error";
 import { websiteContentSchema } from "@/modules/website/website-content";
+import { activeHeadcountsByEvent, defaultHeadcount, isProtectedRsvp, resolveRsvpHeadcount } from "@/modules/guests/domain/headcount";
 
 const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export const issueInvitationToken = () => randomBytes(32).toString("base64url");
@@ -27,6 +28,7 @@ export async function getAuthorizedGuestInvitation(token: string) {
   if (!parsed.success) throw new ApiError({ code: "INVITATION_NOT_FOUND", message: "Invitation not found.", status: 404 });
   const guests = await GuestModel.find({ weddingId: invitation.weddingId, _id: { $in: invitation.guestIds } }).select("fullName").lean();
   const events = parsed.data.events.filter((event) => invitation.eventIds.includes(event.id));
+  const allowances = new Map(invitation.guestAllowances?.map(({ guestId, headcount }) => [guestId.toString(), headcount]));
   return {
     invitationId: invitation._id.toString(),
     weddingId: invitation.weddingId.toString(),
@@ -36,20 +38,73 @@ export async function getAuthorizedGuestInvitation(token: string) {
     weddingTitle: wedding.weddingTitle,
     rsvpSubmittedAt: invitation.rsvpSubmittedAt ?? null,
     couple: parsed.data.couple,
-    guests: guests.map((guest) => ({ id: guest._id.toString(), fullName: guest.fullName })),
+    guests: guests.map((guest) => ({ id: guest._id.toString(), fullName: guest.fullName,
+      allowedHeadcount: allowances.get(guest._id.toString()) ?? defaultHeadcount })),
     events,
   };
 }
 
-export async function getInvitationResponses(invitation: Awaited<ReturnType<typeof getAuthorizedGuestInvitation>>) {
-  const activeEventIds = invitation.events.map((event) => event.id);
-  if (!activeEventIds.length) return [];
-  const records = await GuestRsvpModel.find({ weddingId: invitation.weddingId, guestId: { $in: invitation.guestIds }, eventId: { $in: activeEventIds } })
-    .select("guestId eventId response respondedAt").lean();
-  return records.map((record) => ({ guestId: record.guestId.toString(), eventId: record.eventId, response: record.response, respondedAt: record.respondedAt ?? null }));
+type AuthorizedInvitation = Awaited<ReturnType<typeof getAuthorizedGuestInvitation>>;
+type RsvpRecord = { guestId: Types.ObjectId; eventId: string; response: string; headcount?: number | null };
+
+async function getProtectedRsvpPairs(invitation: AuthorizedInvitation, records: RsvpRecord[], session?: ClientSession) {
+  const allowances = new Map(invitation.guests.map((guest) => [guest.id, guest.allowedHeadcount]));
+  const conflicts = records.filter((record) => record.response === "ACCEPTED" &&
+    (record.headcount ?? defaultHeadcount) > (allowances.get(record.guestId.toString()) ?? defaultHeadcount));
+  if (!conflicts.length) return [];
+  const activeLinks = await GuestInvitationModel.find({
+    weddingId: invitation.weddingId, status: { $in: ["APPROVED", "SENT"] }, expiresAt: { $gt: new Date() },
+    guestIds: { $in: conflicts.map((reply) => reply.guestId) }, eventIds: { $in: conflicts.map((reply) => reply.eventId) },
+  }).select("guestIds eventIds guestAllowances").session(session ?? null).lean();
+  const byEvent = activeHeadcountsByEvent(activeLinks);
+  return conflicts.flatMap((reply) => {
+    const guestId = reply.guestId.toString();
+    return isProtectedRsvp(reply.headcount ?? defaultHeadcount, allowances.get(guestId) ?? defaultHeadcount,
+      byEvent.get(reply.eventId)?.get(guestId) ?? 0) ? [{ guestId, eventId: reply.eventId }] : [];
+  });
 }
 
-export async function markInvitationRsvpSaved(weddingId: string, invitationId: string, token: string, session: ClientSession) {
+export async function getInvitationResponses(invitation: AuthorizedInvitation) {
+  const eventIds = invitation.events.map((event) => event.id);
+  const records = eventIds.length ? await GuestRsvpModel.find({
+    weddingId: invitation.weddingId, guestId: { $in: invitation.guestIds }, eventId: { $in: eventIds },
+  }).select("guestId eventId response headcount respondedAt").lean() : [];
+  const allowances = new Map(invitation.guests.map((guest) => [guest.id, guest.allowedHeadcount]));
+  const responses = records.flatMap((record) => {
+    const guestId = record.guestId.toString();
+    const allowance = allowances.get(guestId) ?? defaultHeadcount;
+    const count = record.response === "PENDING" ? 0 : resolveRsvpHeadcount(record.response, record.headcount ?? undefined, allowance);
+    // Another valid link for this guest can have a different allowance.
+    if (count === null) return [];
+    return [{ guestId, eventId: record.eventId, response: record.response, headcount: count, respondedAt: record.respondedAt ?? null }];
+  });
+  return { responses, protectedPairs: await getProtectedRsvpPairs(invitation, records) };
+}
+
+export async function saveInvitationResponses(invitation: AuthorizedInvitation, token: string, replies: {
+  guestId: string; eventId: string; response: "ACCEPTED" | "DECLINED"; headcount: number;
+}[], session: ClientSession) {
+  await markInvitationRsvpSaved(invitation.weddingId, invitation.invitationId, token, session);
+  const pairs = replies.map((reply) => ({ guestId: new Types.ObjectId(reply.guestId), eventId: reply.eventId }));
+  const weddingId = new Types.ObjectId(invitation.weddingId);
+  const existing = await GuestRsvpModel.find({ weddingId, $or: pairs })
+    .select("guestId eventId response headcount").session(session).lean();
+  const protectedPairs = await getProtectedRsvpPairs(invitation, existing, session);
+  if (protectedPairs.length) {
+    throw new ApiError({ code: "RSVP_PROTECTED_BY_INVITATION", status: 409,
+      message: "A reply was saved through an invitation with a larger allowance. Use that link to change it.", details: { protectedPairs } });
+  }
+  // The read and write share the transaction, so concurrent writes to a response force a recheck.
+  await GuestRsvpModel.bulkWrite(replies.map((reply, index) => ({
+    updateOne: {
+      filter: { weddingId, ...pairs[index] },
+      update: { $set: { response: reply.response, headcount: reply.headcount, respondedAt: new Date() } },
+      upsert: true,
+    },
+  })), { session });
+}
+
+async function markInvitationRsvpSaved(weddingId: string, invitationId: string, token: string, session: ClientSession) {
   const invitation = await GuestInvitationModel.findOneAndUpdate(
     {
       _id: invitationId,

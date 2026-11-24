@@ -7,10 +7,9 @@ import { WebsiteDraftModel } from "@/server/db/models/website-draft";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
 import { requireWeddingPlanner } from "@/modules/website/services/website-access";
-import { MAX_WEBSITE_EVENTS, websiteEventSchema } from "@/modules/website/website-content";
+import { MAX_WEBSITE_EVENTS, createEventSchema } from "@/modules/website/website-content";
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
-const createEventSchema = websiteEventSchema.omit({ id: true });
 
 export async function GET(request: NextRequest, { params }: RouteProps) {
   try {

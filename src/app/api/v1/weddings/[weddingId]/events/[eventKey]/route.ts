@@ -4,24 +4,19 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
 import { requireWeddingPlanner } from "@/modules/website/services/website-access";
-import { websiteEventSchema } from "@/modules/website/website-content";
+import { editEventSchema } from "@/modules/website/website-content";
+import { editWeddingEvent } from "@/modules/website/services/edit-wedding-event";
 
 type RouteProps = { params: Promise<{ weddingId: string; eventKey: string }> };
-const patchSchema = websiteEventSchema.omit({ id: true }).partial();
 
 export async function PATCH(request: NextRequest, { params }: RouteProps) {
   try {
     assertSameOrigin(request);
     const { weddingId, eventKey } = await params;
-    await requireWeddingPlanner(request, weddingId);
-    const patch = patchSchema.parse(await readJson(request));
-    const event = await WeddingEventModel.findOneAndUpdate(
-      { weddingId, eventKey, isIncludedInDraft: true },
-      { $set: Object.fromEntries(Object.entries(patch).map(([key, value]) => [`draftData.${key}`, value])) },
-      { new: true, runValidators: true },
-    ).lean();
-    if (!event) throw new ApiError({ code: "NOT_FOUND", message: "Event not found.", status: 404 });
-    return NextResponse.json({ success: true, message: "Event updated", data: { event: event.draftData } });
+    const access = await requireWeddingPlanner(request, weddingId);
+    const patch = editEventSchema.parse(await readJson(request));
+    const event = await editWeddingEvent(access.weddingId, eventKey, patch);
+    return NextResponse.json({ success: true, message: "Event updated", data: { event } });
   } catch (error) { return errorResponse(error); }
 }
 

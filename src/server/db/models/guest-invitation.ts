@@ -5,6 +5,10 @@ const guestInvitationSchema = new Schema({
   recipientType: { type: String, enum: ["GUEST", "FAMILY"], required: true },
   recipientId: { type: Schema.Types.ObjectId, required: true },
   guestIds: [{ type: Schema.Types.ObjectId, ref: "Guest", required: true }],
+  guestAllowances: { type: [new Schema({
+    guestId: { type: Schema.Types.ObjectId, required: true },
+    headcount: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+  }, { _id: false })], default: undefined },
   eventIds: [{ type: String, required: true }],
   status: { type: String, enum: ["PENDING_APPROVAL", "APPROVED", "SENT", "REJECTED", "REVOKED", "EXPIRED"], required: true, default: "PENDING_APPROVAL" },
   tokenHash: { type: String, select: false },

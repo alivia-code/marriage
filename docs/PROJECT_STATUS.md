@@ -119,6 +119,20 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Data: Event changes save directly to the wedding draft. Website edits preserve the schedule, and published events update on republish.
 - Validation: Chromium verified event persistence, desktop and mobile navigation, date filtering, and draft and publication separation on an isolated QA wedding. Concurrent additions respected the existing 30-event limit. Lint, type checking, 13 tests, and the production build passed.
 
+### 13. Resend transactional email
+
+- Delivered: Guest invitation emails use private recipient batches, bounded retries, and idempotency keys. Password recovery sends one-time links while returning the same response for matching and unknown accounts.
+- Configuration: Set a verified Resend sender, a domain-restricted sending key, and the public HTTPS application origin. Keep delivery credentials in the runtime environment.
+- Validation: Production API checks used a local Resend stub and isolated Atlas records to verify link origins, retries, reset token reuse protection, and editable RSVP persistence. All 13 tests, lint, type checking and the build passed.
+- Follow-up: Verify inbox delivery on the configured sending domain.
+
+### 14. Guest wedding website and RSVP redesign
+
+- Delivered the homepage-inspired invitation cover, unsealing flow, and redesigned guest website through the shared preview and publication renderer.
+- Reworked RSVP cards around the assigned guest and event details, with readable dates, accessible attendance controls, and a retry option when choices fail to load.
+- Verified preview and publication parity, draft separation, custom photos and content, navigation, and gallery viewing in Chromium at 1440px and 390px.
+- Verified that desktop acceptance and mobile decline persist across reloads, unassigned events cannot receive responses, and revoked links return 404. Lint, type checking, 13 tests, and the production build passed.
+
 ### 15. Admin and Manager collaboration
 
 - Admins can invite members by email or secure link, review roles and invitation status, revoke pending invitations, and remove access. Acceptance requires the invited email and preserves the return link through sign-in or registration.
@@ -141,8 +155,37 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 
 - Admins review the exact email addresses before approval. Address changes, including changes restored to the previous value, require fresh approval before email delivery.
 - The backend sends the approved addresses and serializes address edits with active delivery. Existing invitation links stay valid until explicitly replaced or revoked.
-
 - Verified stale approvals, concurrent delivery, reapproval, and legacy links against isolated Atlas records with a Resend stub. The staged production build and all 16 tests passed.
+
+### 19. Wedding Tasks & Checklist
+
+- Admins and Managers can add, edit, delete, complete, and reopen wedding tasks from the dashboard. Tasks use a plain-text assignee name and can include a due date and a linked event.
+- Task APIs and MongoDB records are scoped by wedding. If a linked event leaves the schedule, its task remains in the checklist.
+- Verified Admin and Manager workflows in desktop and mobile Chromium with isolated Atlas records, including persistence, validation, and signed-out and cross-wedding access denial. Lint, typecheck, all 16 tests, and the production build passed.
+
+### 20. Wedding Budget & Expenses
+
+- Admins and Managers can set the wedding budget and add, edit, or delete paid and unpaid expenses. The dashboard shows the budget, recorded expenses, paid amount, and remaining budget after all expenses.
+- Budget and expense amounts persist in MongoDB as whole paise. Access and expense updates are scoped to the wedding.
+- Verified desktop Admin and mobile Manager workflows, persistence, and signed-out and cross-wedding access denial in Chromium against isolated Atlas records. Lint, typecheck, all 19 tests, and the production build passed.
+
+### 21. Event details and directions
+
+- The Events & Calendar editor collects start and end times, separate venue details, dress code, instructions, and an optional Google Maps link. Older events with no end time can still be edited and exported to a calendar.
+- The dashboard, guest invitations, and shared preview and published site display the saved event details. Guest pages still use published content, and private events retain their existing access rules.
+- Verified desktop Admin creation, mobile Manager editing, legacy records, preview and publication, and RSVP persistence in Chromium with isolated Atlas data. Lint, typecheck, all 21 tests, and the production build passed.
+
+### 22. Checklist progress and priorities
+
+- Tasks and Checklist now shows completion progress and All, To Do, and Completed filters. Task cards and forms use the dashboard’s burgundy and ivory palette and stack on phones.
+- Admins and Managers can add a description and set High, Normal, or Low priority using the existing task API. Older task records display Normal priority.
+- Verified desktop Admin and mobile Manager workflows in Chromium with isolated Atlas records, including legacy defaults, persistence, filters, progress, and access denial. Lint, typecheck, all 23 tests, and the production build passed.
+
+### 23. Guest headcounts and RSVP planning
+
+- Planners can add a named guest or party, set the allowed headcount, and select published events from one form. Existing family groups and Admin approval remain available.
+- New invitations keep their original per-guest allowance. Guests can update the number attending each invited event. Older links keep one place per named guest.
+- Guest and invitation cards show allowances, and RSVP summaries distinguish replies from people attending. Verified desktop and mobile Chromium workflows, persisted headcounts, legacy links, and permission and event-scope checks. Lint, typecheck, all 26 tests, and the production build passed.
 
 ## Upcoming Milestones
 

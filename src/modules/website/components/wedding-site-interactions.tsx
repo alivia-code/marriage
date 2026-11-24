@@ -32,139 +32,115 @@ function useWeddingControls() {
   return controls;
 }
 
+function InvitationCard({ content, onEnter, isCover = false }: { content: WebsiteContent; onEnter: () => void; isCover?: boolean }) {
+  const [unsealed, setUnsealed] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const Heading = isCover ? "h1" : "h2";
+
+  return (
+    <div className={styles.invitationCard} data-unsealed={unsealed}>
+      {unsealed ? (
+        <>
+          <p className={styles.eyebrow}>You’re invited</p>
+          {content.invitation.hostLine && <p className={styles.invitationHost}>{content.invitation.hostLine}</p>}
+          <Heading id="invitation-title" ref={titleRef} tabIndex={-1}>{content.invitation.title || content.couple}</Heading>
+          {(content.invitation.location || content.venue || content.location) && <p className={styles.invitationLocation}>{content.invitation.location || [content.venue, content.location].filter(Boolean).join(" · ")}</p>}
+          {content.dateLabel && <p className={styles.invitationDate}>{content.dateLabel}</p>}
+          {content.invitation.copy && <p className={styles.invitationMessage}>{content.invitation.copy}</p>}
+          <button className={styles.primaryButton} onClick={onEnter} type="button">Enter wedding website</button>
+        </>
+      ) : (
+        <>
+          <p className={styles.eyebrow}>The Wedding Invitation</p>
+          <Heading id="invitation-title" ref={titleRef} tabIndex={-1}>{content.couple}</Heading>
+          {content.dateLabel && <p className={styles.invitationDate}>{content.dateLabel}</p>}
+          <button className={styles.unsealButton} onClick={() => {
+            setUnsealed(true);
+            requestAnimationFrame(() => titleRef.current?.focus());
+          }} type="button">
+            <span className={styles.waxSeal} aria-hidden="true">{getWeddingMonogram(content)}</span>
+            <span>Unseal Invitation</span>
+          </button>
+          {content.location && <p className={styles.invitationLocation}>{content.location}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function WeddingSiteShell({ children, content, initialTheme = "editorial-romance", preview }: { children: ReactNode; content: WebsiteContent; initialTheme?: Theme; preview?: boolean }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [entered, setEntered] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [invitationOpen, setInvitationOpen] = useState(false);
-  const [invitationMode, setInvitationMode] = useState<"seal" | "card">("seal");
-  const [unsealed, setUnsealed] = useState(false);
-  const modalRef = useRef<HTMLDivElement>(null);
 
-  const openInvitation = useCallback(() => {
-    setUnsealed(false);
-    setInvitationOpen(true);
-  }, []);
-
-  const closeInvitation = useCallback(() => setInvitationOpen(false), []);
+  const openInvitation = useCallback(() => setInvitationOpen(true), []);
+  const closeInvitation = () => dialogRef.current?.close();
 
   useEffect(() => {
     if (!invitationOpen) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
     const previousOverflow = document.body.style.overflow;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeInvitation();
-      if (event.key !== "Tab" || !modalRef.current) return;
-      const focusable = modalRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
     document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
-    modalRef.current?.querySelector<HTMLElement>("button")?.focus();
+    dialog.showModal();
     return () => {
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-      previousFocus?.focus();
+      if (dialog.open) dialog.close();
     };
-  }, [closeInvitation, invitationOpen]);
+  }, [invitationOpen]);
+
+  useEffect(() => {
+    if (!entered) return;
+    const hash = window.location.hash.slice(1);
+    let sectionId = hash;
+    try { sectionId = decodeURIComponent(hash); } catch { /* Ignore malformed fragments. */ }
+    const target = document.getElementById(sectionId) ?? document.getElementById("hero");
+    target?.focus({ preventScroll: true });
+    if (sectionId && target?.id === sectionId) target.scrollIntoView({ block: "start" });
+    else window.scrollTo(0, 0);
+  }, [entered]);
 
   return (
     <WeddingControlsContext.Provider value={{ openInvitation }}>
       <div className={styles.site} data-theme={theme} data-wedding-site>
-        {children}
-        <div id="wedding-themes" className={styles.themeSwitcher} aria-label="Wedding themes">
-          <span className={styles.themeSwitcherLabel}>
-            <span className="material-symbols-outlined" aria-hidden="true">palette</span>
-            <span>Atelier Theme:</span>
-          </span>
-          <div className={styles.themeButtons} role="group" aria-label="Choose a visual theme">
-            {themeOptions.map((option) => (
-              <button
-                className={theme === option.id ? styles.themeButtonActive : styles.themeButton}
-                key={option.id}
-                onClick={() => setTheme(option.id)}
-                aria-pressed={theme === option.id}
-                type="button"
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {preview && <p className={styles.previewNotice}>Private draft preview</p>}
-        {invitationOpen && (
-          <div
-            className={styles.modalBackdrop}
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) closeInvitation();
-            }}
-          >
-            <div
-              aria-labelledby="invitation-title"
-              aria-modal="true"
-              className={styles.invitationDialog}
-              ref={modalRef}
-              role="dialog"
-              tabIndex={-1}
-            >
-              <button className={styles.modalClose} onClick={closeInvitation} type="button" aria-label="Close invitation">
-                <span className="material-symbols-outlined" aria-hidden="true">close</span>
-              </button>
-              <p className={styles.eyebrow}>A royal invitation</p>
-              <h2 id="invitation-title">{content.invitation.title || content.couple}</h2>
-              <p className={styles.modalIntro}>{content.invitation.hostLine}</p>
-              <div className={styles.invitationTabs} role="group" aria-label="Invitation presentation">
-                <button
-                  aria-pressed={invitationMode === "seal"}
-                  className={invitationMode === "seal" ? styles.invitationTabActive : styles.invitationTab}
-                  onClick={() => { setInvitationMode("seal"); setUnsealed(false); }}
-                  type="button"
-                >
-                  Wax seal envelope
-                </button>
-                <button
-                  aria-pressed={invitationMode === "card"}
-                  className={invitationMode === "card" ? styles.invitationTabActive : styles.invitationTab}
-                  onClick={() => { setInvitationMode("card"); setUnsealed(false); }}
-                  type="button"
-                >
-                  Letterpress card
-                </button>
-              </div>
-              <div className={`${styles.invitationArtwork} ${invitationMode === "card" ? styles.invitationCardMode : ""}`}>
-                {invitationMode === "seal" && (
+        {entered ? (
+          <>
+            {children}
+            <div id="wedding-themes" className={styles.themeSwitcher} aria-label="Wedding themes" tabIndex={-1}>
+              <span className={styles.themeSwitcherLabel}>
+                <span className="material-symbols-outlined" aria-hidden="true">palette</span>
+                <span>Atelier Theme:</span>
+              </span>
+              <div className={styles.themeButtons} role="group" aria-label="Choose a visual theme">
+                {themeOptions.map((option) => (
                   <button
-                    aria-label={unsealed ? "Invitation opened" : "Open the invitation seal"}
-                    className={`${styles.waxSeal} ${unsealed ? styles.waxSealOpened : ""}`}
-                    disabled={unsealed}
-                    onClick={() => setUnsealed(true)}
+                    className={theme === option.id ? styles.themeButtonActive : styles.themeButton}
+                    key={option.id}
+                    onClick={() => setTheme(option.id)}
+                    aria-pressed={theme === option.id}
                     type="button"
                   >
-                    {getWeddingMonogram(content)}
+                    {option.label}
                   </button>
-                )}
-                <p className={styles.invitationNames}>{content.invitation.title || content.couple}</p>
-                <p>{content.invitation.location}</p>
-                <p>{content.dateLabel}</p>
-                {invitationMode === "seal" && !unsealed && <span className={styles.sealHint}>Tap the seal to open</span>}
-              </div>
-              <p className={styles.modalMessage}>{content.invitation.copy}</p>
-              <div className={styles.modalActions}>
-                <button className={styles.primaryButton} onClick={closeInvitation} type="button">Enter celebration website</button>
-                {unsealed && <button className={styles.secondaryButton} onClick={() => setUnsealed(false)} type="button">Reseal</button>}
+                ))}
               </div>
             </div>
-          </div>
+            {invitationOpen && (
+              <dialog aria-labelledby="invitation-title" className={styles.invitationDialog} onClose={() => setInvitationOpen(false)} ref={dialogRef}>
+                <InvitationCard content={content} onEnter={closeInvitation} />
+                <button aria-label="Close invitation" className={styles.modalClose} onClick={closeInvitation} type="button">
+                  <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+              </dialog>
+            )}
+          </>
+        ) : (
+          <main aria-labelledby="invitation-title" className={styles.invitationCover}>
+            <InvitationCard content={content} isCover onEnter={() => setEntered(true)} />
+          </main>
         )}
+        {preview && <p className={styles.previewNotice}>Private draft preview</p>}
       </div>
     </WeddingControlsContext.Provider>
   );
@@ -184,16 +160,22 @@ const sectionLinks = [
 
 export function SiteHeader({ content }: { content: WebsiteContent }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  }, []);
   useEffect(() => {
     if (!menuOpen) return;
+    drawerClose.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") closeMenu();
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [menuOpen]);
+  }, [closeMenu, menuOpen]);
 
-  const closeMenu = () => setMenuOpen(false);
   return (
     <>
       <header className={styles.header}>
@@ -219,6 +201,7 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
               aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
               className={`${styles.menuButton} ${menuOpen ? styles.menuButtonOpen : ""}`}
               onClick={() => setMenuOpen((open) => !open)}
+              ref={menuButton}
               type="button"
             >
               <span />
@@ -241,7 +224,7 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
             <span className={styles.scriptText}>{content.couple}</span>
             <p>{[content.venue, content.location].filter(Boolean).join(", ")}</p>
           </div>
-          <button aria-label="Close navigation menu" className={styles.drawerClose} onClick={closeMenu} type="button">
+          <button aria-label="Close navigation menu" className={styles.drawerClose} onClick={closeMenu} ref={drawerClose} type="button">
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
@@ -256,7 +239,10 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
             { href: "#rsvp", label: "Solemn RSVP" },
             { href: "#wedding-themes", label: "Visual Themes" },
           ].map((link, index) => (
-            <a href={link.href} onClick={closeMenu} key={link.href}>
+            <a href={link.href} onClick={() => {
+              setMenuOpen(false);
+              document.getElementById(link.href.slice(1))?.focus({ preventScroll: true });
+            }} key={link.href}>
               <span>{link.label}</span><span className={styles.drawerIndex}>{String(index + 1).padStart(2, "0")}</span>
             </a>
           ))}
@@ -342,7 +328,7 @@ function toIcsDate(date: string, time: string) {
 }
 
 function escapeIcsText(value: string) {
-  return value.replaceAll("\\", "\\\\").replaceAll(";", "\\;").replaceAll(",", "\\,").replaceAll("\n", "\\n");
+  return value.replaceAll("\\", "\\\\").replaceAll(";", "\\;").replaceAll(",", "\\,").replace(/\r\n?|\n/g, "\\n");
 }
 
 export function AddToCalendarLink({ event, couple }: { event: WeddingEvent; couple: string }) {
@@ -366,10 +352,10 @@ export function AddToCalendarLink({ event, couple }: { event: WeddingEvent; coup
     `UID:${eventUid}@makemymarriage.com`,
     `DTSTAMP:${new Date().toISOString().replaceAll("-", "").replaceAll(":", "").replace(/\.\d{3}Z$/, "Z")}`,
     `DTSTART;TZID=Asia/Kolkata:${toIcsDate(event.date, event.startTime)}`,
-    `DTEND;TZID=Asia/Kolkata:${toIcsDate(event.date, event.endTime)}`,
+    ...(event.endTime ? [`DTEND;TZID=Asia/Kolkata:${toIcsDate(event.date, event.endTime)}`] : []),
     `SUMMARY:${escapeIcsText(event.title)}`,
-    `LOCATION:${escapeIcsText(event.venue)}`,
-    `DESCRIPTION:${escapeIcsText(event.description)}`,
+    `LOCATION:${escapeIcsText([event.venue, event.address].filter(Boolean).join(", "))}`,
+    `DESCRIPTION:${escapeIcsText([event.description, event.attire && `Dress code: ${event.attire}`, event.note, event.mapsUrl].filter(Boolean).join("\n"))}`,
     "END:VEVENT",
     "END:VCALENDAR",
     "",

@@ -1,0 +1,7 @@
+.details { display: grid; text-align: start; gap: .35rem; margin-block: .4rem; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
+.details:empty { display: none; }
+.details p { margin: 0; }
+.details strong { color: inherit; }
+.address { display: block; }
+.details a { justify-self: start; display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; text-decoration: underline; text-underline-offset: .2em; font-weight: 700; }
+.details a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

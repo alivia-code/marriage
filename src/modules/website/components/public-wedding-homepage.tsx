@@ -8,6 +8,7 @@ import {
   WeddingSiteShell,
 } from "./wedding-site-interactions";
 import { getWeddingMonogram } from "../wedding-monogram";
+import { EventDetails, formatEventTimes } from "./event-details";
 import styles from "../styles/public-wedding-homepage.module.css";
 import type { WebsiteContent, WebsiteTemplateId, WeddingEvent } from "../website-content";
 import { GuestRsvpForm } from "@/modules/invitations/components/guest-rsvp-form";
@@ -15,7 +16,7 @@ import { GuestMusicWidget } from "@/modules/invitations/components/guest-music-w
 
 const sectionIds = ["hero", "story", "itinerary", "sangeet", "venue", "gallery", "rsvp"] as const;
 
-type GuestInvitationView = { token: string; guests: { id: string; fullName: string }[]; events: WeddingEvent[] };
+type GuestInvitationView = { token: string; guests: { id: string; fullName: string; allowedHeadcount: number }[]; events: WeddingEvent[] };
 
 export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation, preview, photoUrl = (src) => src }: {
   wedding: WebsiteContent;
@@ -35,20 +36,20 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
       <SiteHeader content={wedding} />
       <a className={styles.skipLink} href="#main-content">Skip to content</a>
       <main id="main-content" tabIndex={-1}>
-        <section className={styles.hero} id={sectionIds[0]} aria-labelledby="hero-title">
+        <section className={styles.hero} id={sectionIds[0]} aria-labelledby="hero-title" tabIndex={-1}>
           <div className={styles.heroInner} data-has-artwork={heroPhotos.length > 0}>
             <div className={styles.heroCopy} data-long-title={wedding.couple.length > 32}>
-              <p className={styles.eyebrow}>{wedding.location} {wedding.dateLabel && <>· {wedding.dateLabel}</>}</p>
-              <p className={styles.scriptHero}>{wedding.heroLine}</p>
+              {wedding.heroLine && <p className={styles.scriptHero}>{wedding.heroLine}</p>}
               <h1 id="hero-title">{wedding.couple}</h1>
-              <p className={styles.heroLocation}>{wedding.venue}{wedding.venue && wedding.location && <span aria-hidden="true"> · </span>}{wedding.location}</p>
+              {wedding.dateLabel && <p className={styles.heroDate}>{wedding.dateLabel}</p>}
+              {(wedding.venue || wedding.location) && <p className={styles.heroLocation}>{[wedding.venue, wedding.location].filter(Boolean).join(" · ")}</p>}
               {wedding.invitation.copy && <p className={styles.heroDescription}>{wedding.invitation.copy}</p>}
               <div className={styles.heroActions}>
                 <a className={styles.primaryButton} href="#itinerary">
                   Ceremonial Itinerary <span className="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
                 </a>
                 <InvitationTrigger className={styles.secondaryButton}>
-                  <span className="material-symbols-outlined" aria-hidden="true">mail</span> Unseal Invitation
+                  <span className="material-symbols-outlined" aria-hidden="true">mail</span> View Invitation
                 </InvitationTrigger>
               </div>
             </div>
@@ -62,10 +63,9 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
           <a className={styles.scrollCue} href="#story"><span className="material-symbols-outlined" aria-hidden="true">south</span><span>Our story</span></a>
         </section>
 
-        <section className={`${styles.section} ${styles.storySection}`} id={sectionIds[1]} aria-labelledby="story-title">
+        <section className={`${styles.section} ${styles.storySection}`} id={sectionIds[1]} aria-labelledby="story-title" tabIndex={-1}>
           <div className={styles.sectionHeading}>
-            <p className={styles.eyebrow}>Chapter · One to Forever</p>
-            <h2 id="story-title">Our Journey</h2>
+            <h2 id="story-title">Our Story</h2>
             <span className={styles.headingFlourish} aria-hidden="true">✦</span>
           </div>
           <div className={styles.storyTimeline}>
@@ -86,25 +86,22 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
           <p className={styles.storyEnd}>Our sacred union <span aria-hidden="true">✧</span></p>
         </section>
 
-        <section className={`${styles.section} ${styles.itinerarySection}`} id={sectionIds[2]} aria-labelledby="itinerary-title">
+        <section className={`${styles.section} ${styles.itinerarySection}`} id={sectionIds[2]} aria-labelledby="itinerary-title" tabIndex={-1}>
           <div className={styles.sectionHeading}>
-            <p className={styles.eyebrow}><span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span> Sacred Mewar Ceremonial Chronicle</p>
             <h2 id="itinerary-title">Ceremonial Itinerary</h2>
-            <p className={styles.sectionIntro}>A celebration of meaningful traditions, joyful gatherings, and lasting memories</p>
           </div>
           <div className={styles.eventList}>
             {wedding.events.map((event, index) => (
-              <article className={styles.eventCard} id={`event-${event.id}`} key={event.id}>
+              <article className={styles.eventCard} id={`event-${event.id}`} key={event.id} tabIndex={-1}>
                 <div className={styles.eventDate}>
                   <span className={styles.eventDay}>{event.date.slice(-2)}</span>
                   <span>{new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(`${event.date}T12:00:00Z`))}</span>
                 </div>
                 <div className={styles.eventContent}>
-                  <div className={styles.eventKicker}><span>{event.ceremony}</span><span>{event.startTime} IST</span></div>
+                  <div className={styles.eventKicker}>{event.ceremony && <span>{event.ceremony}</span>}<span>{formatEventTimes(event)} IST</span></div>
                   <h3>{event.title}</h3>
-                  {event.venue && <p className={styles.eventPlace}><span className="material-symbols-outlined" aria-hidden="true">location_on</span><span>{event.venue}</span></p>}
+                  <EventDetails event={event} />
                   {event.description && <p className={styles.eventDescription}>{event.description}</p>}
-                  {(event.attire || event.note) && <p className={styles.attire}>{event.attire && <><span>Attire</span> {event.attire}</>}{event.attire && event.note && <i aria-hidden="true"> · </i>}{event.note}</p>}
                   <div className={styles.eventActions}>
                     {invitation?.events.some((assigned) => assigned.id === event.id) && <a className={styles.eventPrimaryButton} href="#rsvp">RSVP <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>}
                     <AddToCalendarLink event={event} couple={wedding.couple} />
@@ -117,7 +114,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
           {!wedding.events.length && <p className={styles.unavailableNote}>Event details will be added here when they are ready to share.</p>}
         </section>
 
-        <section className={`${styles.section} ${styles.sangeetSection}`} id={sectionIds[3]} aria-labelledby="sangeet-title">
+        <section className={`${styles.section} ${styles.sangeetSection}`} id={sectionIds[3]} aria-labelledby="sangeet-title" tabIndex={-1}>
           <div className={styles.sangeetIntro}>
             <p className={styles.eyebrow}>Music &amp; Celebration</p>
             <h2 id="sangeet-title">Sangeet Music</h2>
@@ -142,7 +139,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.venueSection}`} data-has-artwork={Boolean(coupleImage)} id={sectionIds[4]} aria-labelledby="venue-title">
+        <section className={`${styles.section} ${styles.venueSection}`} data-has-artwork={Boolean(coupleImage)} id={sectionIds[4]} aria-labelledby="venue-title" tabIndex={-1}>
           {coupleImage && <div className={styles.venueImage}>
             <Image alt={coupleImage.alt} fill sizes="(max-width: 800px) 92vw, 45vw" src={coupleImage.src} unoptimized={coupleImage.src.startsWith("/api/")} />
             {wedding.location && <span className={styles.venueImageLabel}>Destination {wedding.location}</span>}
@@ -175,7 +172,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.gallerySection}`} id={sectionIds[5]} aria-labelledby="gallery-title">
+        <section className={`${styles.section} ${styles.gallerySection}`} id={sectionIds[5]} aria-labelledby="gallery-title" tabIndex={-1}>
           <div className={styles.galleryHeading}>
             <div>
               <p className={styles.eyebrow}>Visual Keepsakes</p>
@@ -190,9 +187,8 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
           <GalleryGrid images={gallery} />
         </section>
 
-        <section className={`${styles.section} ${styles.rsvpSection}`} id={sectionIds[6]} aria-labelledby="rsvp-title">
+        <section className={`${styles.section} ${styles.rsvpSection}`} id={sectionIds[6]} aria-labelledby="rsvp-title" tabIndex={-1}>
           <div className={styles.rsvpAside}>
-            <p className={styles.eyebrow}>Padharo Mhare Desh</p>
             <h2>With Love<br /><em>&amp; Anticipation</em></h2>
             <p>We would be honoured by your presence as we begin our forever together.</p>
             <div className={styles.rsvpSeal} aria-hidden="true">{getWeddingMonogram(wedding)}</div>
@@ -205,7 +201,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
               ? <GuestRsvpForm
                 token={invitation.token}
                 guests={invitation.guests}
-                events={invitation.events.map(({ id, title, date, dateLabel, startTime, venue }) => ({ id, title, date, dateLabel, startTime, venue }))}
+                events={invitation.events}
               />
               : <p className={styles.rsvpIntro}>RSVP is available through your personal invitation link, which shows only the guests and ceremonies assigned to you.</p>}
           </div>

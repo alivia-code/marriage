@@ -8,13 +8,14 @@ const eventFields = {
   date: { type: String, required: true },
   dateLabel: { type: String, default: "", maxlength: 80 },
   startTime: { type: String, required: true },
-  endTime: { type: String, required: true },
+  endTime: { type: String },
   ceremony: { type: String, default: "", maxlength: 80 },
   venue: { type: String, default: "", maxlength: 200 },
   address: { type: String, default: "", maxlength: 300 },
   description: { type: String, default: "", maxlength: 1500 },
   attire: { type: String, default: "", maxlength: 200 },
   note: { type: String, default: "", maxlength: 300 },
+  mapsUrl: { type: String, default: "", maxlength: 2048 },
   visibility: { type: String, enum: ["PUBLIC", "PRIVATE"], required: true, default: "PUBLIC" },
 };
 const weddingEventSchema = new Schema({

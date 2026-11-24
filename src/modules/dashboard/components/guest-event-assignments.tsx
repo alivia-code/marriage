@@ -67,7 +67,7 @@ export function GuestEventAssignments({ weddingId, guests, families, events, pub
     finally { setSaving(false); }
   }
 
-  return <section id="guest-event-assignments" className={styles.panel} aria-labelledby="guest-event-assignment-title">
+  return <section id="guest-event-assignments" className={`${styles.panel} ${styles.guestFlow}`} aria-labelledby="guest-event-assignment-title">
     <h2 id="guest-event-assignment-title">Choose Events for Guests</h2>
     <p>Family events apply by default. Set different events for an individual guest when needed.</p>
     <div className={styles.editorForm}>

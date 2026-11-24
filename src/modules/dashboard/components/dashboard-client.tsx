@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WebsiteContent, WebsiteTemplateId } from "@/modules/website/website-content";
 import { GuestManager } from "./guest-manager";
 import { GalleryManager } from "./gallery-manager";
@@ -13,15 +13,25 @@ import { WeddingOnboarding } from "./wedding-onboarding";
 import { workspaceApi as api, type WeddingSummary, type WorkspaceAccount } from "../workspace-api";
 import { DashboardOverview } from "./dashboard-overview";
 import { EventsCalendar } from "./events-calendar";
+import { WeddingChecklist } from "@/modules/tasks/components/wedding-checklist";
+import { WeddingBudget } from "@/modules/budget/components/wedding-budget";
 import styles from "../styles/dashboard.module.css";
 import workspace from "../styles/workspace.module.css";
 
 type Draft = { templateId: WebsiteTemplateId; content: WebsiteContent; updatedAt: string };
-export function DashboardClient() {
+
+function draftPayload(draft: Draft) {
+  const content: Partial<WebsiteContent> = { ...draft.content };
+  delete content.events;
+  return JSON.stringify({ templateId: draft.templateId, content });
+}
+
+export function DashboardClient({ budgetPage = false }: { budgetPage?: boolean }) {
   const router = useRouter();
   const [account, setAccount] = useState<WorkspaceAccount | null>(null);
   const [wedding, setWedding] = useState<WeddingSummary | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const savedDraft = useRef<Draft | null>(null);
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -29,7 +39,7 @@ export function DashboardClient() {
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   const [publicationRevision, setPublicationRevision] = useState(0);
   const [ceremonyRequested, setCeremonyRequested] = useState(false);
-  const requestedSection = useWorkspaceSection(!busy);
+  const requestedSection = useWorkspaceSection(!busy, budgetPage);
   const section = wedding?.role === "MANAGER" && !plannerSections.includes(requestedSection) ? "overview" : requestedSection;
   const [visited, setVisited] = useState<Set<WorkspaceSection>>(() => new Set());
   useEffect(() => {
@@ -51,6 +61,7 @@ export function DashboardClient() {
       setWorkspaceLoaded(true);
       if (result.wedding?.role === "ADMIN") {
         const website = await api<{ draft: Draft }>(`/api/v1/weddings/${result.wedding.id}/website/draft`);
+        savedDraft.current = website.draft;
         setDraft(website.draft);
       }
     } catch (cause) {
@@ -77,11 +88,10 @@ export function DashboardClient() {
     if (!wedding || !draft) return;
     setSaving(true); setError(""); setMessage("");
     try {
-      const content: Partial<WebsiteContent> = { ...draft.content };
-      delete content.events;
       const result = await api<{ draft: Draft }>(`/api/v1/weddings/${wedding.id}/website/draft`, {
-        method: "PUT", body: JSON.stringify({ templateId: draft.templateId, content }),
+        method: "PUT", body: draftPayload(draft),
       });
+      savedDraft.current = result.draft;
       setDraft(result.draft);
       setMessage("Draft saved. Public visitors will continue to see the last published version.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Draft could not be saved."); }
@@ -117,6 +127,10 @@ export function DashboardClient() {
   const updateInvitation = (key: keyof WebsiteContent["invitation"], value: string) => {
     setDraft((current) => current ? { ...current, content: { ...current.content, invitation: { ...current.content.invitation, [key]: value } } } : current);
   };
+  function confirmBudgetNavigation() {
+    if (!draft || !savedDraft.current || draftPayload(draft) === draftPayload(savedDraft.current)) return true;
+    return window.confirm("You have unsaved Website Builder changes. Open Budget and discard those edits?");
+  }
   if (busy) return <main className={styles.dashboardPage} aria-live="polite">Loading your wedding workspace…</main>;
 
   if (!wedding && workspaceLoaded && account) return <WeddingOnboarding account={account} />;
@@ -126,17 +140,20 @@ export function DashboardClient() {
   const preview = admin && draft ? `/dashboard/website/preview/${wedding!.id}` : undefined;
   const publicUrl = wedding?.websiteVisibility === "PUBLIC" ? `/w/${wedding.slug}` : undefined;
   return (
-    <DashboardShell section={section} title={wedding?.weddingTitle ?? (account?.fullName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} hasWedding={Boolean(wedding)} preview={preview} publicUrl={publicUrl} signingOut={saving} onSignOut={() => void logout()}>
+    <DashboardShell section={section} budgetPage={budgetPage} title={wedding?.weddingTitle ?? (account?.fullName || "Wedding workspace")} location={wedding?.location.city ?? ""} admin={admin} hasWedding={Boolean(wedding)} preview={preview} publicUrl={publicUrl} signingOut={saving} onSignOut={() => void logout()} confirmBudgetNavigation={confirmBudgetNavigation}>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
       {!workspaceLoaded && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
       {wedding?.role === "ADMIN" && !draft && error && <button className={styles.secondary} type="button" onClick={() => void load()}>Retry workspace</button>}
 
       {wedding && <>
-        <DashboardOverview weddingId={wedding.id} title={wedding.weddingTitle} weddingDate={wedding.weddingDate} venue={venue} role={wedding.role} active={section === "overview"} onAddEvent={() => { setCeremonyRequested(true); window.location.hash = "events"; }} />
+        {section === "overview" && <DashboardOverview weddingId={wedding.id} title={wedding.weddingTitle} weddingDate={wedding.weddingDate}
+          venue={venue} role={wedding.role} onAddEvent={() => { setCeremonyRequested(true); window.location.hash = "events"; }} />}
         {section === "events" && <EventsCalendar weddingId={wedding.id} weddingDate={wedding.weddingDate}
           defaultVenue={wedding.location.venue || draft?.content.venue || ""} openAdd={ceremonyRequested}
           onAddOpened={() => setCeremonyRequested(false)} onEventsChange={(events) => updateContent("events", events)} />}
+        {section === "tasks" && <WeddingChecklist key={wedding.id} weddingId={wedding.id} />}
+        {section === "budget" && <WeddingBudget key={wedding.id} weddingId={wedding.id} />}
         <div id="guests" className={workspace.module} hidden={section !== "guests" && section !== "add-guest" && section !== "invitations"}>
         {(visited.has("guests") || visited.has("add-guest") || visited.has("invitations")) && <GuestManager
           weddingId={wedding.id} publicationRevision={publicationRevision} canApproveInvitations={admin} published={Boolean(publicUrl)}

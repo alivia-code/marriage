@@ -5,6 +5,7 @@ const guestSchema = new Schema({
   weddingId: { type: Schema.Types.ObjectId, ref: "Wedding", required: true },
   side: { type: String, enum: weddingSides, default: null },
   fullName: { type: String, required: true, trim: true, maxlength: 120 },
+  allowedHeadcount: { type: Number, default: 1, min: 1, validate: Number.isSafeInteger },
   phoneNumber: { type: String, trim: true, maxlength: 20 },
   email: { type: String, lowercase: true, trim: true, maxlength: 254 },
   emailRevision: { type: Number, default: 0, select: false },

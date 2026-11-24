@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyWebsiteContent, getPublicWebsiteContent, websiteContentSchema } from "../src/modules/website/website-content.ts";
+import { createEmptyWebsiteContent, createEventSchema, editEventSchema, getPublicWebsiteContent, websiteEventSchema, websiteContentSchema } from "../src/modules/website/website-content.ts";
 import { getWeddingMonogram } from "../src/modules/website/wedding-monogram.ts";
 
 test("the monogram can be calculated outside the client component tree", () => {
@@ -51,4 +51,25 @@ test("website content validation enforces URL and collection constraints", () =>
   const content = createEmptyWebsiteContent({ brideName: "Riya", groomName: "Aarav", weddingDate: null, venue: "", location: "" });
   assert.equal(websiteContentSchema.safeParse({ ...content, gallery: [{ src: "not-a-url", alt: "", title: "", caption: "" }] }).success, false);
   assert.equal(websiteContentSchema.safeParse({ ...content, story: Array.from({ length: 13 }, (_, i) => ({ date: "", place: "", title: `Chapter ${i}`, copy: "", note: "" })) }).success, false);
+});
+
+test("new events require venue details and an end time after the start", () => {
+  const event = { id: "legacy", title: "Mehendi", date: "2026-12-15", dateLabel: "", startTime: "11:00",
+    venue: "Royal Garden", address: "MG Road, Pune", ceremony: "", description: "", attire: "", note: "" };
+  assert.equal(websiteEventSchema.parse(event).endTime, undefined);
+  assert.equal(createEventSchema.safeParse(event).success, false);
+  assert.equal(createEventSchema.safeParse({ ...event, endTime: "11:00" }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...event, endTime: "14:00", venue: " " }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...event, endTime: "14:00", address: " " }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...event, endTime: "14:00" }).success, true);
+  assert.deepEqual(editEventSchema.parse({ title: "Mehendi Ceremony" }), { title: "Mehendi Ceremony" });
+});
+
+test("directions accept Google Maps links and reject unrelated or unsafe URLs", () => {
+  for (const mapsUrl of ["", "https://www.google.com/maps/search/?api=1&query=Pune", "https://maps.app.goo.gl/abc123"]) {
+    assert.equal(editEventSchema.parse({ mapsUrl }).mapsUrl, mapsUrl);
+  }
+  for (const mapsUrl of ["javascript:alert(1)", "https://www.google.com.example.test/maps", "https://example.test/maps", "http://www.google.com/maps", "https://www.google.com/url?q=https://example.test"]) {
+    assert.equal(editEventSchema.safeParse({ mapsUrl }).success, false);
+  }
 });

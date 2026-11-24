@@ -15,6 +15,7 @@ const weddingSchema = new Schema({
   },
   websiteVisibility: { type: String, enum: ["HIDDEN", "PUBLIC"], default: "HIDDEN", required: true },
   invitationEmailLease: { id: String, until: Date },
+  budgetPaise: { type: Number, min: 0, default: null },
   status: { type: String, enum: ["ACTIVE", "DELETION_IN_PROGRESS", "DELETED"], default: "ACTIVE", required: true },
 }, { timestamps: true, collection: "weddings" });
 weddingSchema.index({ ownerAccountId: 1 }, { unique: true, partialFilterExpression: { status: "ACTIVE" } });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Types, type ClientSession } from "mongoose";
 import { z } from "zod";
 import { weddingSideSchema } from "@/modules/guests/domain/wedding-side";
+import { allowedHeadcountSchema } from "@/modules/guests/domain/headcount";
 import { assertSameOrigin } from "@/server/auth/session";
 import { GuestModel } from "@/server/db/models/guest";
 import { FamilyGroupModel } from "@/server/db/models/family-group";
@@ -14,6 +15,7 @@ import { withGuestDeliveryGuard } from "@/modules/invitations/services/guest-del
 const guestPatchSchema = z.object({
   side: weddingSideSchema.nullable().optional(),
   fullName: z.string().trim().min(1).max(120).optional(),
+  allowedHeadcount: allowedHeadcountSchema.optional(),
   phoneNumber: z.union([z.string().trim().regex(/^\+[1-9]\d{7,14}$/), z.literal("")]).optional(),
   email: z.union([z.string().trim().email().max(254), z.literal("")]).optional(),
   familyGroupId: z.string().regex(/^[a-f\d]{24}$/i).optional().or(z.literal("")),
@@ -30,7 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (input.familyGroupId && !(await FamilyGroupModel.exists({ _id: input.familyGroupId, weddingId }))) throw new ApiError({ code: "FAMILY_NOT_FOUND", message: "Family group not found.", status: 404 });
     const set: Record<string, unknown> = {};
     const unset: Record<string, 1> = {};
-    for (const key of ["fullName", "notes", "side"] as const) if (input[key] !== undefined) set[key] = input[key];
+    for (const key of ["fullName", "notes", "side", "allowedHeadcount"] as const) if (input[key] !== undefined) set[key] = input[key];
     for (const key of ["phoneNumber", "email"] as const) {
       if (input[key] === undefined) continue;
       if (input[key]) set[key] = input[key];
@@ -44,7 +46,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const scope = { _id: guestId, weddingId, status: "ACTIVE" };
     const save = (session?: ClientSession, addressChanged = false) => GuestModel.findOneAndUpdate(scope,
       { ...update, ...(addressChanged ? { $inc: { emailRevision: 1 } } : {}) },
-      { new: true, runValidators: true, session }).select("fullName phoneNumber email familyGroupId notes side").lean();
+      { new: true, runValidators: true, session }).select("fullName phoneNumber email familyGroupId notes side allowedHeadcount").lean();
     const guest = input.email === undefined ? await save() : await withGuestDeliveryGuard(weddingId, async (session) => {
       const current = await GuestModel.findOne(scope).select("email").session(session).lean();
       if (!current) return null;

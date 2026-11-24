@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, { params }: RouteProps) {
   try {
     const { weddingId } = await params;
     await requireWeddingPlanner(request, weddingId);
-    const invitations = await GuestInvitationModel.find({ weddingId }).select("recipientType recipientId guestIds eventIds status expiresAt approvedAt revokedAt createdAt").sort({ createdAt: -1 }).lean();
+    const invitations = await GuestInvitationModel.find({ weddingId }).select("recipientType recipientId guestIds guestAllowances eventIds status expiresAt approvedAt revokedAt createdAt").sort({ createdAt: -1 }).lean();
     return NextResponse.json({ success: true, message: "Invitations loaded", data: { invitations } });
   } catch (error) { return errorResponse(error); }
 }
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
     if (!(await WeddingModel.exists({ _id: weddingId, status: "ACTIVE", websiteVisibility: "PUBLIC" }))) throw new ApiError({ code: "WEBSITE_NOT_PUBLIC", message: "Publish the wedding website before preparing guest invitations.", status: 409 });
     const input = invitationSchema.parse(await readJson(request));
     if (new Set(input.eventIds).size !== input.eventIds.length) throw new ApiError({ code: "INVALID_EVENTS", message: "An event may only be selected once.", status: 422 });
-    const { recipientId, guestIds, eligibleEventIds } = await getGuestInvitationEligibility(weddingId, input);
+    const { recipientId, guestIds, guestAllowances, eligibleEventIds } = await getGuestInvitationEligibility(weddingId, input);
     if (!guestIds.length) throw new ApiError({ code: "RECIPIENT_EMPTY", message: "Family group has no guests.", status: 422 });
     const events = await WeddingEventModel.find({ weddingId, eventKey: { $in: input.eventIds }, isPublished: true }).select("eventKey").lean();
     if (events.length !== input.eventIds.length) throw new ApiError({ code: "INVALID_EVENTS", message: "Choose only events that are already published.", status: 422 });
@@ -41,6 +41,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
       recipientType: input.recipientType,
       recipientId,
       guestIds,
+      guestAllowances,
       eventIds: input.eventIds,
       status: "PENDING_APPROVAL",
     }]);

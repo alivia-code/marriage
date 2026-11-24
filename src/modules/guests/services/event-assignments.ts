@@ -1,8 +1,22 @@
-import { Types } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 import { GuestEventAssignmentModel } from "@/server/db/models/guest-event-assignment";
 import { GuestModel } from "@/server/db/models/guest";
 import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { resolveEligibleEventIds, type EventEligibilityAssignment } from "@/modules/guests/domain/event-eligibility";
+
+export async function replaceEventAssignments({
+  weddingId, subjectType, subjectId, eventIds, selectedIds, assignedBy, session,
+}: {
+  weddingId: Types.ObjectId | string; subjectType: "GUEST" | "FAMILY"; subjectId: Types.ObjectId;
+  eventIds: string[]; selectedIds: string[]; assignedBy: Types.ObjectId; session: ClientSession;
+}) {
+  await GuestEventAssignmentModel.deleteMany({ weddingId, subjectType, subjectId }, { session });
+  if (!eventIds.length) return;
+  const selected = new Set(selectedIds);
+  await GuestEventAssignmentModel.insertMany(eventIds.map((eventId) => ({
+    weddingId, subjectType, subjectId, eventId, isEligible: selected.has(eventId), assignedBy,
+  })), { session });
+}
 
 export async function getEligibleEventsForGuests(weddingId: Types.ObjectId | string, guestIds: Types.ObjectId[]) {
   if (!guestIds.length) return new Map<string, Set<string>>();

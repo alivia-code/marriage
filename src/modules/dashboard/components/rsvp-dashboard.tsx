@@ -8,10 +8,11 @@ type Summary = {
   accepted: number;
   declined: number;
   pending: number;
-  events: Array<{ eventId: string; title: string; date: string; invited: number; accepted: number; declined: number; pending: number }>;
-  guestResponses: Array<{ guestId: string; guestName: string; eventId: string; eventTitle: string; response: "ACCEPTED" | "DECLINED" | "PENDING"; respondedAt: string | null }>;
+  events: Array<{ eventId: string; title: string; date: string; invitedHeadcount: string; attendingHeadcount: string; accepted: number; declined: number; pending: number }>;
+  guestResponses: Array<{ guestId: string; guestName: string; eventId: string; eventTitle: string; response: "ACCEPTED" | "DECLINED" | "PENDING"; headcount: number; respondedAt: string | null }>;
 };
 type Api<T> = { success: boolean; message?: string; data?: T };
+const responseLabels = { ACCEPTED: "Accepted", DECLINED: "Declined", PENDING: "Awaiting reply" };
 
 export function RsvpDashboard({ weddingId }: { weddingId: string }) {
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -31,20 +32,34 @@ export function RsvpDashboard({ weddingId }: { weddingId: string }) {
 
   return <section className={styles.panel} aria-labelledby="rsvp-dashboard-title">
     <h2 id="rsvp-dashboard-title">Guest RSVP summary</h2>
-    <p>Counts cover current, approved invitations and individual guest responses for each invited event.</p>
+    <p>See who has replied and how many people are coming to each event.</p>
     {error && <p className={styles.error} role="alert">{error}<button className={styles.secondary} type="button" onClick={() => void load()}>Retry</button></p>}
     {busy ? <p role="status">Loading RSVP responses…</p> : summary && <>
       <dl className={styles.rsvpTotals} aria-live="polite">
-        <div><dt>Invited guests</dt><dd>{summary.invitedGuests}</dd></div>
-        <div><dt>Accepted</dt><dd>{summary.accepted}</dd></div>
-        <div><dt>Declined</dt><dd>{summary.declined}</dd></div>
-        <div><dt>Pending</dt><dd>{summary.pending}</dd></div>
+        <div><dt>Guest names invited</dt><dd>{summary.invitedGuests}</dd></div>
+        <div><dt>Accepted replies</dt><dd>{summary.accepted}</dd></div>
+        <div><dt>Declined replies</dt><dd>{summary.declined}</dd></div>
+        <div><dt>Awaiting reply</dt><dd>{summary.pending}</dd></div>
       </dl>
       <p>Response totals count each guest’s choice for each event.</p>
       <h3>By event</h3>
-      {summary.events.length ? <div className={styles.tableWrap}><table><thead><tr><th scope="col">Event</th><th scope="col">Invited</th><th scope="col">Accepted</th><th scope="col">Declined</th><th scope="col">Pending</th></tr></thead><tbody>{summary.events.map((event) => <tr key={event.eventId}><th scope="row">{event.title}</th><td>{event.invited}</td><td>{event.accepted}</td><td>{event.declined}</td><td>{event.pending}</td></tr>)}</tbody></table></div> : <p>Publish wedding events and approve invitations to see RSVP totals.</p>}
+      {summary.events.length ? <ul className={styles.guestInvitationList}>{summary.events.map((event) => <li key={event.eventId}>
+        <strong>{event.title}</strong>
+        <dl className={styles.rsvpTotals}>
+          <div><dt>People invited</dt><dd>{BigInt(event.invitedHeadcount).toLocaleString("en-IN")}</dd></div>
+          <div><dt>People attending</dt><dd>{BigInt(event.attendingHeadcount).toLocaleString("en-IN")}</dd></div>
+        </dl>
+        <p>{event.accepted} accepted · {event.declined} declined · {event.pending} awaiting reply</p>
+      </li>)}</ul> : <p>Publish wedding events and approve invitations to see RSVP totals.</p>}
       <h3>Individual responses</h3>
-      {summary.guestResponses.length ? <div className={styles.tableWrap}><table><thead><tr><th scope="col">Guest</th><th scope="col">Event</th><th scope="col">Response</th><th scope="col">Received</th></tr></thead><tbody>{summary.guestResponses.map((item) => <tr key={`${item.guestId}:${item.eventId}`}><th scope="row">{item.guestName}</th><td>{item.eventTitle}</td><td>{item.response}</td><td>{item.respondedAt ? new Date(item.respondedAt).toLocaleString() : "—"}</td></tr>)}</tbody></table></div> : <p>No guest responses have been submitted yet.</p>}
+      {summary.guestResponses.length ? <ul className={styles.guestInvitationList}>{summary.guestResponses.map((item) =>
+        <li key={`${item.guestId}:${item.eventId}`}>
+          <div className={styles.guestInvitationHeading}>
+            <div><strong>{item.guestName}</strong><p>{item.eventTitle}</p></div>
+            <span className={styles.memberBadge}>{responseLabels[item.response]}{item.response === "ACCEPTED" && ` · ${item.headcount.toLocaleString("en-IN")} attending`}</span>
+          </div>
+          {item.respondedAt && <small><time dateTime={item.respondedAt}>{new Date(item.respondedAt).toLocaleString("en-IN")}</time></small>}
+        </li>)}</ul> : <p>No guest responses have been submitted yet.</p>}
     </>}
   </section>;
 }

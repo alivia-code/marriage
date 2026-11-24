@@ -1,7 +1,7 @@
 import type { WeddingSide } from "@/modules/guests/domain/wedding-side";
 import styles from "../styles/dashboard.module.css";
 
-export type Guest = { _id: string; fullName: string; phoneNumber?: string; email?: string; familyGroupId?: string; notes?: string; side?: WeddingSide | null };
+export type Guest = { _id: string; fullName: string; allowedHeadcount?: number; phoneNumber?: string; email?: string; familyGroupId?: string; notes?: string; side?: WeddingSide | null };
 export type Family = { _id: string; familyName: string; side?: WeddingSide | null };
 export type GuestEventOption = { id: string; title: string; dateLabel: string; venue: string };
 export type RecipientSelection = { type: "GUEST" | "FAMILY"; id: string };
@@ -15,25 +15,27 @@ export function GuestRecipientPicker({ selection, onChange, guests, families, di
   guests: Guest[]; families: Family[]; disabled?: boolean;
 }) {
   const isFamily = selection.type === "FAMILY";
-  const options = isFamily ? families : guests;
   const guest = isFamily ? undefined : guests.find((entry) => entry._id === selection.id);
   const family = families.find((entry) => entry._id === (isFamily ? selection.id : guest?.familyGroupId));
   const members = isFamily && family ? guests.filter((entry) => entry.familyGroupId === family._id) : [];
 
   return <div className={styles.recipientPicker}>
-    <div className={styles.guestMode} role="group" aria-label="Recipient type">
-      <button type="button" aria-pressed={isFamily} disabled={disabled} onClick={() => !isFamily && onChange({ type: "FAMILY", id: "" })}>Family</button>
-      <button type="button" aria-pressed={!isFamily} disabled={disabled} onClick={() => isFamily && onChange({ type: "GUEST", id: "" })}>Individual</button>
-    </div>
-    <label>{isFamily ? "Family group" : "Guest"}
-      <select disabled={disabled || !options.length} value={selection.id} onChange={(event) => onChange({ ...selection, id: event.target.value })}>
-        <option value="">{isFamily ? "Select a family" : "Select a guest"}</option>
-        {options.map((entry) => <option key={entry._id} value={entry._id}>{"fullName" in entry ? entry.fullName : entry.familyName}</option>)}
+    <label>Guest name
+      <select disabled={disabled || (!guests.length && !families.length)} value={selection.id ? `${selection.type}:${selection.id}` : ""} onChange={(event) => {
+        const [type, id = ""] = event.target.value.split(":");
+        onChange({ type: type === "FAMILY" ? "FAMILY" : "GUEST", id });
+      }}>
+        <option value="">Choose a guest</option>
+        {guests.length > 0 && <optgroup label="Guests">{guests.map((entry) =>
+          <option key={entry._id} value={`GUEST:${entry._id}`}>{entry.fullName}</option>)}</optgroup>}
+        {families.length > 0 && <optgroup label="Existing family groups">{families.map((entry) =>
+          <option key={entry._id} value={`FAMILY:${entry._id}`}>{entry.familyName}</option>)}</optgroup>}
       </select>
     </label>
-    {!options.length && <p className={styles.guestFieldHelp}>{isFamily ? "Create a family group in Guests & Families first." : "Add an individual in Guests & Families first."}</p>}
+    {!guests.length && !families.length && <p className={styles.guestFieldHelp}>Add a guest first.</p>}
     {guest && <div className={styles.recipientDetails}>
       <strong>{guest.fullName}</strong>
+      <p>Allowed headcount for new invitations {guest.allowedHeadcount ?? 1}</p>
       <p>{[sideLabel(guest.side), family?.familyName].filter(Boolean).join(" · ")}</p>
       <p>{[guest.email || "No email on file", guest.phoneNumber].filter(Boolean).join(" · ")}</p>
     </div>}

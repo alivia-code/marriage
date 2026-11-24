@@ -5,6 +5,7 @@ const guestRsvpSchema = new Schema({
   guestId: { type: Schema.Types.ObjectId, ref: "Guest", required: true },
   eventId: { type: String, required: true },
   response: { type: String, enum: ["PENDING", "ACCEPTED", "DECLINED"], required: true },
+  headcount: { type: Number, min: 0, validate: Number.isSafeInteger },
   respondedAt: { type: Date },
 }, { timestamps: true, collection: "rsvps" });
 guestRsvpSchema.index({ weddingId: 1, guestId: 1, eventId: 1 }, { unique: true });

@@ -6,7 +6,8 @@ import { workspaceApi } from "../workspace-api";
 import styles from "../styles/dashboard.module.css";
 
 type InvitationStatus = "PENDING_APPROVAL" | "APPROVED" | "SENT" | "REJECTED" | "REVOKED" | "EXPIRED";
-type Invitation = { _id: string; recipientType: RecipientSelection["type"]; recipientId: string; eventIds: string[]; status: InvitationStatus; expiresAt?: string };
+type Invitation = { _id: string; recipientType: RecipientSelection["type"]; recipientId: string; guestIds: string[];
+  guestAllowances?: { headcount: number }[]; eventIds: string[]; status: InvitationStatus; expiresAt?: string };
 type Action = "approve" | "share-link" | "send" | "reject" | "revoke";
 type ApprovalReview = { review: string; recipients: { name: string; email: string }[]; replacesLink: boolean };
 const statusLabels: Record<InvitationStatus, string> = {
@@ -19,10 +20,10 @@ const confirmations: Partial<Record<Action, string>> = {
   revoke: "Revoke this invitation link? Guests will lose access.",
 };
 
-export function GuestInvitationWorkflow({ weddingId, guests, families, events, selection, onSelectionChange, assignmentRevision, canApprove, published }: {
+export function GuestInvitationWorkflow({ weddingId, guests, families, events, selection, onSelectionChange, assignmentRevision, initialEventIds, canApprove, published }: {
   weddingId: string; guests: Guest[]; families: Family[]; events: GuestEventOption[];
   selection: RecipientSelection; onSelectionChange: (selection: RecipientSelection) => void; assignmentRevision: number;
-  canApprove: boolean; published: boolean;
+  initialEventIds?: string[]; canApprove: boolean; published: boolean;
 }) {
   const [invitations, setInvitations] = useState<Invitation[] | null>(null);
   const [links, setLinks] = useState<Record<string, string>>({});
@@ -60,12 +61,16 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
     const controller = new AbortController();
     const query = new URLSearchParams({ recipientType: type, recipientId: id });
     void workspaceApi<{ eligibleEventIds: string[] }>(url + "/eligibility?" + query, { signal: controller.signal, cache: "no-store" })
-      .then((data) => { if (!controller.signal.aborted) setEligible(data.eligibleEventIds); })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setEligible(data.eligibleEventIds);
+        if (initialEventIds) setSelected(initialEventIds.filter((eventId) => data.eligibleEventIds.includes(eventId)));
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setEligibilityError(cause instanceof Error ? cause.message : "Could not load eligible events.");
       });
     return () => controller.abort();
-  }, [url, type, id, validRecipient, familyHasMembers, published, events, guests, assignmentRevision, retry]);
+  }, [url, type, id, validRecipient, familyHasMembers, published, events, guests, assignmentRevision, retry, initialEventIds]);
 
   async function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,7 +145,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
     catch { setError("Clipboard access is unavailable. Select and copy the link manually."); }
   }
 
-  return <section id="invitations" className={styles.panel} aria-labelledby="guest-invitations-title">
+  return <section id="invitations" className={`${styles.panel} ${styles.guestFlow}`} aria-labelledby="guest-invitations-title">
     <h2 id="guest-invitations-title">Send Invitations</h2>
     <p>Prepare an invitation using saved event selections. An Admin can approve it, then send it by email or share the link.</p>
     {error && <p className={styles.error} role="alert">{error}</p>}
@@ -179,9 +184,13 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
         const expired = Boolean(approved && invitation.expiresAt && Date.parse(invitation.expiresAt) <= Date.now());
         const active = approved && !expired;
         const link = active ? links[invitation._id] : undefined;
+        const allowance = invitation.guestAllowances?.reduce((total, item) => total + BigInt(item.headcount), BigInt(0))
+          ?? BigInt(invitation.guestIds.length);
         return <li key={invitation._id}>
           <div className={styles.guestInvitationHeading}>
-            <div><strong>{name || (invitation.recipientType === "FAMILY" ? "Family group" : "Individual guest")}</strong><p>{titles.join(", ")}</p></div>
+            <div><strong>{name || (invitation.recipientType === "FAMILY" ? "Family group" : "Guest")}</strong>
+              <p>Up to {allowance.toLocaleString("en-IN")} {allowance === BigInt(1) ? "person" : "people"} per event</p>
+              <p>{titles.join(", ")}</p></div>
             <span className={styles.memberBadge}>{expired ? statusLabels.EXPIRED : statusLabels[invitation.status]}</span>
           </div>
           {canApprove && invitation.status === "PENDING_APPROVAL" && <div className={styles.actions}>

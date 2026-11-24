@@ -13,12 +13,37 @@ const websiteImageUrl = z.string().refine((value) => {
     return false;
   }
 }, "Choose an image from the approved media host.");
+const eventTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid time.");
+const eventVisibility = z.enum(["PUBLIC", "PRIVATE"]);
+const mapsUrl = text(2048).refine((value) => {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+    if (url.hostname === "maps.app.goo.gl") return url.pathname.length > 1;
+    const googleMapsPath = url.pathname === "/maps" || url.pathname.startsWith("/maps/");
+    if (["maps.google.com", "maps.google.co.in"].includes(url.hostname)) return googleMapsPath || url.pathname === "/";
+    return googleMapsPath && ["google.com", "www.google.com", "google.co.in", "www.google.co.in", "goo.gl"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}, "Enter a valid HTTPS Google Maps link.");
+
 export const websiteEventSchema = z.object({
   id: z.string().trim().min(1).max(64), title: text(120).min(1), date: z.iso.date(), dateLabel: text(80),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  startTime: eventTime, endTime: z.union([eventTime, z.literal("")]).optional(),
   ceremony: text(80), venue: text(200), address: text(300), description: text(1500), attire: text(200), note: text(300),
-  visibility: z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC"),
+  mapsUrl: mapsUrl.optional(),
+  visibility: eventVisibility.default("PUBLIC"),
 });
+export const eventTimeOrderMessage = "End time must be after start time.";
+export const createEventSchema = websiteEventSchema.omit({ id: true }).extend({
+  endTime: eventTime,
+  venue: text(200).min(1, "Enter a venue name."),
+  address: text(300).min(1, "Enter a venue address."),
+}).refine((event) => event.endTime > event.startTime, { path: ["endTime"], message: eventTimeOrderMessage });
+export const editEventSchema = websiteEventSchema.omit({ id: true, visibility: true }).partial()
+  .extend({ visibility: eventVisibility.optional() });
 export const MAX_WEBSITE_EVENTS = 30;
 
 export const websiteContentSchema = z.object({

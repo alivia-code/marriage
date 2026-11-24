@@ -6,7 +6,7 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { assertSameOrigin } from "@/server/auth/session";
 import { requireWeddingAdmin } from "@/modules/website/services/website-access";
-import { websiteContentSchema, websiteEventSchema, websiteTemplateSchema } from "@/modules/website/website-content";
+import { createEventSchema, eventTimeOrderMessage, websiteContentSchema, websiteEventSchema, websiteTemplateSchema } from "@/modules/website/website-content";
 import { readJson } from "@/server/http/read-json";
 
 const updateSchema = z.object({
@@ -49,6 +49,17 @@ export async function PUT(request: NextRequest, { params }: RouteProps) {
         ).lean();
         if (!draft) throw new ApiError({ code: "DRAFT_NOT_FOUND", message: "Website draft was not found.", status: 404 });
         if (events) {
+          const existing = await WeddingEventModel.find({ weddingId, eventKey: { $in: events.map((event) => event.id) } })
+            .select("eventKey draftData.startTime draftData.endTime").session(mongoSession).lean();
+          const byId = new Map(existing.map((event) => [event.eventKey, event.draftData]));
+          for (const event of events) {
+            const previous = byId.get(event.id);
+            if (!previous) createEventSchema.parse(event);
+            else if (event.endTime && event.endTime <= event.startTime &&
+              (event.startTime !== previous.startTime || event.endTime !== previous.endTime)) {
+              throw new ApiError({ code: "INVALID_EVENT_TIMES", message: eventTimeOrderMessage, status: 422 });
+            }
+          }
           await WeddingEventModel.updateMany({ weddingId, isIncludedInDraft: true }, { $set: { isIncludedInDraft: false } }, { session: mongoSession });
           for (const event of events) {
             await WeddingEventModel.findOneAndUpdate(

@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MAX_WEBSITE_EVENTS, websiteEventSchema, type WeddingEvent } from "@/modules/website/website-content";
+import { createEventSchema, eventTimeOrderMessage, MAX_WEBSITE_EVENTS, websiteEventSchema, type WeddingEvent } from "@/modules/website/website-content";
+import { EventDetails, formatEventTimes } from "@/modules/website/components/event-details";
 import { workspaceApi } from "../workspace-api";
 import { WorkspaceIcon } from "./dashboard-shell";
 import styles from "../styles/events-calendar.module.css";
 
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 const todayInIndia = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" });
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
@@ -20,14 +20,8 @@ const newEvent = (date: string, venue: string): WeddingEvent => ({
 });
 const eventInputSchema = websiteEventSchema.omit({ id: true });
 
-function defaultEndTime(startTime: string) {
-  const [hour, minute] = startTime.split(":").map(Number);
-  if (hour >= 23) return "23:59";
-  return `${String(hour + 1).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-}
-
 function EventEditor({ initial, onClose, onSave }: {
-  initial: WeddingEvent; onClose: () => void; onSave: (event: WeddingEvent) => Promise<void>;
+  initial: WeddingEvent; onClose: () => void; onSave: (event: WeddingEvent, initial: WeddingEvent) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [values, setValues] = useState(initial);
@@ -48,32 +42,26 @@ function EventEditor({ initial, onClose, onSave }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!changing && !values.venue.trim()) {
-      setError("Enter a location for the event.");
-      return;
-    }
-    const startChanged = values.startTime !== initial.startTime;
-    const endChanged = values.endTime !== initial.endTime;
-    const needsEndTime = !values.endTime || (startChanged && !endChanged && values.endTime <= values.startTime);
-    if (endChanged && values.endTime && values.endTime < values.startTime) {
-      setError("End time must be after the event start time.");
+    const timesChanged = values.startTime !== initial.startTime || values.endTime !== initial.endTime;
+    if (changing && timesChanged && values.endTime && values.endTime <= values.startTime) {
+      setError(eventTimeOrderMessage);
       return;
     }
     const date = asDate(values.date);
-    const parsed = eventInputSchema.safeParse({
+    const parsed = (changing ? eventInputSchema : createEventSchema).safeParse({
       ...values,
       dateLabel: values.date === initial.date && initial.dateLabel ? initial.dateLabel :
         Number.isFinite(date.getTime()) ? dateFormat.format(date) : "",
-      endTime: needsEndTime ? defaultEndTime(values.startTime) : values.endTime,
     });
     if (!parsed.success) {
-      setError("Enter a valid event name, date, and time.");
+      const issue = parsed.error.issues[0];
+      setError(issue.path[0] === "title" ? "Enter an event name." : issue.message);
       return;
     }
     setSaving(true);
     setError("");
     try {
-      await onSave({ ...parsed.data, id: initial.id });
+      await onSave({ ...parsed.data, id: initial.id }, initial);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The event could not be saved.");
@@ -96,27 +84,29 @@ function EventEditor({ initial, onClose, onSave }: {
       <button type="button" className={styles.monthButton} aria-label="Close event editor" disabled={saving} onClick={onClose}><WorkspaceIcon name="close" /></button>
     </div>
     <form className={styles.form} onSubmit={(event) => void submit(event)}>
+      {!changing && <p className={styles.requiredNote}>All fields are required unless marked optional.</p>}
       <label>Event Name<input autoFocus required maxLength={120} placeholder="e.g., Mehendi Afternoon" value={values.title} onChange={(event) => change("title", event.target.value)} /></label>
+      <label>Event Date<input required type="date" min="0001-01-01" max="9999-12-31" value={values.date} onChange={(event) => change("date", event.target.value)} /></label>
       <div className={styles.formPair}>
-        <label>Date<input required type="date" min="0001-01-01" max="9999-12-31" value={values.date} onChange={(event) => change("date", event.target.value)} /></label>
-        <label>Time<input required type="time" value={values.startTime} onChange={(event) => change("startTime", event.target.value)} /></label>
+        <label>Start Time<input required type="time" value={values.startTime} onChange={(event) => change("startTime", event.target.value)} /></label>
+        <label>End Time<input required={!changing || Boolean(initial.endTime)} type="time" value={values.endTime ?? ""} onChange={(event) => change("endTime", event.target.value)} /></label>
       </div>
-      <label>Location<input required={!changing} maxLength={200} placeholder="e.g., Courtyard Lawn, Taj Palace" value={values.venue} onChange={(event) => change("venue", event.target.value)} /></label>
-      <label>Optional Description<textarea rows={3} maxLength={1500} value={values.description} onChange={(event) => change("description", event.target.value)} /></label>
+      <label>Venue Name<input required={!changing || Boolean(initial.venue)} maxLength={200} value={values.venue} onChange={(event) => change("venue", event.target.value)} /></label>
+      <label>Venue Address<input required={!changing || Boolean(initial.address)} maxLength={300} value={values.address} onChange={(event) => change("address", event.target.value)} /></label>
+      <label>Dress Code (optional)<input maxLength={200} value={values.attire} onChange={(event) => change("attire", event.target.value)} /></label>
+      <label>Additional Instructions (optional)<textarea rows={2} maxLength={300} value={values.note} onChange={(event) => change("note", event.target.value)} /></label>
+      <label>Google Maps Link (optional)<input type="url" maxLength={2048} value={values.mapsUrl ?? ""} onChange={(event) => change("mapsUrl", event.target.value)} /></label>
       <details className={styles.details}>
         <summary>Additional event details</summary>
         <div className={styles.formPair}>
-          <label>End time<input type="time" value={values.endTime} onChange={(event) => change("endTime", event.target.value)} /></label>
           <label>Ceremony label<input maxLength={80} value={values.ceremony} onChange={(event) => change("ceremony", event.target.value)} /></label>
         </div>
-        <label>Address<input maxLength={300} value={values.address} onChange={(event) => change("address", event.target.value)} /></label>
+        <label>Description (optional)<textarea rows={3} maxLength={1500} value={values.description} onChange={(event) => change("description", event.target.value)} /></label>
         <div className={styles.formPair}>
-          <label>Attire<input maxLength={200} value={values.attire} onChange={(event) => change("attire", event.target.value)} /></label>
           <label>Website visibility<select value={values.visibility} onChange={(event) => change("visibility", event.target.value as WeddingEvent["visibility"])}>
             <option value="PUBLIC">Show on public website</option><option value="PRIVATE">Invitation only</option>
           </select></label>
         </div>
-        <label>Additional note<input maxLength={300} value={values.note} onChange={(event) => change("note", event.target.value)} /></label>
       </details>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.dialogActions}>
@@ -188,9 +178,14 @@ export function EventsCalendar({ weddingId, weddingDate, defaultVenue, openAdd, 
     onEventsChange(ordered);
   }
 
-  async function saveEvent(input: WeddingEvent) {
+  async function saveEvent(input: WeddingEvent, initial: WeddingEvent) {
     if (!events) return;
-    const { id, ...body } = input;
+    const { id, startTime, endTime, ...details } = input;
+    const body = {
+      ...details,
+      ...(!id || startTime !== initial.startTime ? { startTime } : {}),
+      ...(!id || endTime !== initial.endTime ? { endTime } : {}),
+    };
     const { event } = await workspaceApi<{ event: WeddingEvent }>(id ? `${endpoint}/${encodeURIComponent(id)}` : endpoint, {
       method: id ? "PATCH" : "POST", body: JSON.stringify(body),
     });
@@ -245,7 +240,7 @@ export function EventsCalendar({ weddingId, weddingDate, defaultVenue, openAdd, 
           {visibleEvents.map((event) => <article key={event.id} className={styles.event}>
             <div className={styles.eventMeta}>
               <time dateTime={event.date} className={styles.dateBadge}>{dateFormat.format(asDate(event.date))}</time>
-              <time dateTime={event.startTime}><WorkspaceIcon name="schedule" />{timeFormat.format(new Date(`2000-01-01T${event.startTime}:00Z`))}</time>
+              <time dateTime={event.startTime}><WorkspaceIcon name="schedule" />{formatEventTimes(event)}</time>
             </div>
             <div className={styles.eventActions}>
               <button type="button" className={styles.secondary} aria-label={`Edit ${event.title}`} disabled={Boolean(deletingId)} onClick={() => setEditing(event)}><WorkspaceIcon name="edit" /> Edit</button>
@@ -253,7 +248,7 @@ export function EventsCalendar({ weddingId, weddingDate, defaultVenue, openAdd, 
             </div>
             <div className={styles.eventContent}>
               <h3>{event.title}</h3>
-              {event.venue && <p className={styles.location}><WorkspaceIcon name="location_on" />{event.venue}</p>}
+              <EventDetails event={event} />
               {event.description && <p className={styles.description}>{event.description}</p>}
             </div>
           </article>)}
