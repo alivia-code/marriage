@@ -31,7 +31,7 @@ export async function getAuthenticatedAccountFromToken(token: string | undefined
   if (!token) throw new ApiError({ code: "AUTHENTICATION_REQUIRED", message: "Authentication is required.", status: 401 });
   const session = await SessionModel.findOne({ sessionTokenHash: hashToken(token), expiresAt: { $gt: new Date() } }).lean();
   if (!session) throw new ApiError({ code: "AUTHENTICATION_REQUIRED", message: "Authentication is required.", status: 401 });
-  const account = await AccountModel.findOne({ _id: session.accountId, accountStatus: "ACTIVE" }).select("fullName phoneNumber email").lean();
+  const account = await AccountModel.findOne({ _id: session.accountId, accountStatus: "ACTIVE" }).select("fullName phoneNumber email +emailVerifiedFor").lean();
   if (!account) throw new ApiError({ code: "AUTHENTICATION_REQUIRED", message: "Authentication is required.", status: 401 });
   return account;
 }

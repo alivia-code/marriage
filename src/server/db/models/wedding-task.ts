@@ -11,10 +11,13 @@ const weddingTaskSchema = new Schema({
   priority: { type: String, enum: taskPriorities, default: defaultTaskPriority },
   dueDate: { type: String, default: null },
   eventId: { type: String, default: null },
+  createdByAccountId: { type: Schema.Types.ObjectId, ref: "Account" },
+  reminderAttemptedDates: { type: [String], default: undefined, select: false },
   status: { type: String, enum: ["PENDING", "COMPLETED"], required: true, default: "PENDING" },
 }, { timestamps: true, collection: "weddingTasks" });
 
 weddingTaskSchema.index({ weddingId: 1, createdAt: 1, _id: 1 });
+weddingTaskSchema.index({ weddingId: 1, status: 1, dueDate: 1 });
 
 type WeddingTaskRecord = InferSchemaType<typeof weddingTaskSchema>;
 export const WeddingTaskModel = (models.WeddingTask as Model<WeddingTaskRecord> | undefined)

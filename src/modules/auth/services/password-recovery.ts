@@ -14,6 +14,7 @@ export async function emailPasswordResetIfActive(email: string, returnTo?: strin
     const token = randomBytes(32).toString("base64url");
     await PasswordResetTokenModel.create({
       accountId: account._id,
+      email,
       tokenHash: createHash("sha256").update(token).digest("hex"),
       expiresAt: new Date(Date.now() + 30 * 60 * 1000),
     });

@@ -28,7 +28,12 @@ export async function POST(request: NextRequest) {
       await session.withTransaction(async () => {
         const resetToken = await PasswordResetTokenModel.findOneAndUpdate({ tokenHash: hashToken(input.token), usedAt: null, expiresAt: { $gt: new Date() } }, { $set: { usedAt: new Date() } }, { new: true, session });
         if (!resetToken) throw new ApiError({ code: "RESET_LINK_INVALID", message: "This password reset link is invalid, expired, or already used.", status: 400 });
-        const account = await AccountModel.findOneAndUpdate({ _id: resetToken.accountId, accountStatus: "ACTIVE" }, { $set: { passwordHash } }, { new: true, session }).select("_id").lean();
+        const address = resetToken.email;
+        const account = await AccountModel.findOneAndUpdate(
+          { _id: resetToken.accountId, accountStatus: "ACTIVE", ...(address ? { email: address } : {}) },
+          { $set: { passwordHash, ...(address ? { emailVerifiedFor: address } : {}) } },
+          { new: true, session },
+        ).select("_id").lean();
         if (!account) throw new ApiError({ code: "ACCOUNT_UNAVAILABLE", message: "This account is unavailable.", status: 400 });
         accountId = account._id;
         await PasswordResetTokenModel.updateMany({ accountId: account._id, usedAt: null }, { $set: { usedAt: new Date() } }, { session });

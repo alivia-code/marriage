@@ -35,14 +35,22 @@ export async function resolveGoogleAccount(
 ) {
   const subject = profile.sub;
   const email = profile.email.toLowerCase();
-  const linked = await AccountModel.findOne({ googleSubject: subject }).select("_id accountStatus");
-  if (linked) return linked.accountStatus === "ACTIVE"
-    ? { accountId: linked._id.toString() }
-    : { error: "This account is unavailable." };
+  const authoritative = isGoogleAuthoritative(email, profile.hd);
+  const linked = await AccountModel.findOne({ googleSubject: subject }).select("_id accountStatus email +emailVerifiedFor");
+  if (linked) {
+    if (linked.accountStatus !== "ACTIVE") return { error: "This account is unavailable." };
+    if (authoritative && linked.email === email && linked.emailVerifiedFor !== email) {
+      await AccountModel.updateOne({ _id: linked._id, accountStatus: "ACTIVE", googleSubject: subject, email }, { $set: { emailVerifiedFor: email } });
+    }
+    return { accountId: linked._id.toString() };
+  }
 
   const existing = await AccountModel.findOne({ email }).select("+googleSubject accountStatus");
   if (!existing) {
-    const created = await AccountModel.create({ fullName: profile.name ?? email.split("@")[0], email, googleSubject: subject });
+    const created = await AccountModel.create({
+      fullName: profile.name ?? email.split("@")[0], email, googleSubject: subject,
+      ...(authoritative ? { emailVerifiedFor: email } : {}),
+    });
     return { accountId: created._id.toString() };
   }
   if (existing.accountStatus !== "ACTIVE") return { error: "This account is unavailable." };
@@ -50,7 +58,7 @@ export async function resolveGoogleAccount(
 
   const link = { accountId: existing._id.toString(), email, subject, returnTo };
   if (existing.googleSubject === subject) return { accountId: link.accountId };
-  if (!isGoogleAuthoritative(email, profile.hd)) return { pendingLink: link };
+  if (!authoritative) return { pendingLink: link };
 
   const accountId = await linkGoogleAccount(link);
   return accountId ? { accountId } : { error: "Google sign-in could not be linked to this account. Please try again." };
@@ -96,7 +104,7 @@ export async function linkGoogleAccount(
       accountStatus: "ACTIVE",
       googleSubject: { $in: [null, link.subject] },
       ...(passwordHash === undefined ? {} : { passwordHash }),
-    }, { $set: { googleSubject: link.subject } }, { new: true }).select("_id");
+    }, { $set: { googleSubject: link.subject, ...(passwordHash === undefined ? { emailVerifiedFor: link.email } : {}) } }, { new: true }).select("_id");
     return updated?._id.toString();
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === 11000) return undefined;

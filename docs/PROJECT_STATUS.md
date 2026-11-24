@@ -217,6 +217,15 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Password recovery from Google account linking carries the validated workspace invitation path in the reset email and uses it after a successful reset.
 - Regression tests cover token matching, Admin access, and safe reset destinations. Chromium verified post-email link reuse after reload, RSVP, and revocation with a Resend stub. Lint, typecheck, all 47 tests, and the production build passed.
 
+### 30. Daily wedding task reminders
+
+- Admins and Managers can opt in to email reminders in Tasks & Checklist. Pending tasks due today or tomorrow go to their creator, or the wedding owner if the creator is unavailable. Free-text assignees remain display-only.
+- A protected Vercel cron checks daily at 9:00 a.m. IST. Production requires `CRON_SECRET`, the existing Resend configuration, and the app’s HTTPS origin.
+- Chromium verified independent Admin and Manager preferences after reload and free-text task creation. Automated tests covered unauthorized cron requests, date boundaries, routing, and duplicate claims with stubbed delivery. Lint, typecheck, all 50 tests, and the production build passed.
+- Email ownership is checked at opt-in and delivery. Password reset verifies the address that received the link, and authoritative Google sign-in verifies its matching account address. Existing preferences stay saved while verification is pending.
+- An atomic MongoDB claim and a task-and-due-date Resend key prevent duplicate sends. A definite rejection releases the claim for a later eligible run. Uncertain delivery keeps the claim.
+- Verified the password-reset and reminder opt-in journey in mobile Chromium with an isolated account and a mail stub. Lint, typecheck, all 51 tests, and the production build passed.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

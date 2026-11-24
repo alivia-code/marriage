@@ -35,9 +35,9 @@ export async function listWeddingTasks(weddingId: Types.ObjectId) {
   })) };
 }
 
-export async function createWeddingTask(weddingId: Types.ObjectId, details: TaskDetails) {
+export async function createWeddingTask(weddingId: Types.ObjectId, createdByAccountId: Types.ObjectId, details: TaskDetails) {
   await assertAvailableEvent(weddingId, details.eventId);
-  return toTask(await WeddingTaskModel.create({ weddingId, ...details }));
+  return toTask(await WeddingTaskModel.create({ weddingId, createdByAccountId, ...details }));
 }
 
 export async function updateWeddingTask(weddingId: Types.ObjectId, taskId: string, changes: TaskChanges) {

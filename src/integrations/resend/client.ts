@@ -12,8 +12,12 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
 }
 
-function deliveryError() {
-  return new ApiError({ code: "EMAIL_DELIVERY_FAILED", message: "Email delivery could not be confirmed. Please try again later.", status: 502 });
+export class EmailDeliveryError extends ApiError {
+  readonly definitelyRejected: boolean;
+  constructor(definitelyRejected = false) {
+    super({ code: "EMAIL_DELIVERY_FAILED", message: "Email delivery could not be confirmed. Please try again later.", status: 502 });
+    this.definitelyRejected = definitelyRejected;
+  }
 }
 
 function retryDelay(response: Response) {
@@ -24,7 +28,7 @@ function retryDelay(response: Response) {
   return Number.isFinite(ms) ? Math.max(0, ms) : 1_000;
 }
 
-async function send(path: "/emails" | "/emails/batch", emails: Email[]) {
+async function send(path: "/emails" | "/emails/batch", emails: Email[], idempotencyKey?: string) {
   if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) {
     throw new ApiError({ code: "EMAIL_NOT_CONFIGURED", message: "Email delivery is not configured.", status: 503 });
   }
@@ -33,7 +37,8 @@ async function send(path: "/emails" | "/emails/batch", emails: Email[]) {
   }));
   const body = JSON.stringify(path === "/emails" ? payload[0] : payload);
   // Identical payloads reuse the same provider key without putting addresses or links in the header.
-  const key = createHash("sha256").update(path).update(body).digest("hex");
+  const key = idempotencyKey ?? createHash("sha256").update(path).update(body).digest("hex");
+  let uncertain = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: Response;
     try {
@@ -45,7 +50,8 @@ async function send(path: "/emails" | "/emails/batch", emails: Email[]) {
         redirect: "error",
       });
     } catch {
-      if (attempt === 1) throw deliveryError();
+      uncertain = true;
+      if (attempt === 1) throw new EmailDeliveryError();
       await wait(250);
       continue;
     }
@@ -56,24 +62,38 @@ async function send(path: "/emails" | "/emails/batch", emails: Email[]) {
         ? emailReceipt.safeParse(result).success
         : z.object({ data: z.array(emailReceipt).length(emails.length) }).safeParse(result).success;
       if (valid) return;
-      if (attempt === 1) throw deliveryError();
+      uncertain = true;
+      if (attempt === 1) throw new EmailDeliveryError();
       await wait(250);
       continue;
     }
 
     await response.body?.cancel().catch(() => undefined);
+    // A timeout or conflict can be returned after an earlier request was accepted.
+    if (response.status < 400 || response.status >= 500 || [408, 409].includes(response.status)) uncertain = true;
     const delay = retryDelay(response);
     if (attempt === 0 && delay <= 2_000 && (response.status === 409 || response.status === 429 || response.status >= 500)) {
       await wait(delay);
       continue;
     }
     console.warn("Resend rejected the email request", { status: response.status });
-    throw deliveryError();
+    throw new EmailDeliveryError(!uncertain);
   }
 }
 
 export function sendEmail(input: Email) {
   return send("/emails", [input]);
+}
+
+export function sendTaskReminderEmail(input: { taskId: string; dueDate: string; dueDateLabel: string; to: string; weddingTitle: string; taskName: string; assignee: string; checklistUrl: string }) {
+  const lead = `${input.taskName} is due ${input.dueDateLabel} for ${input.weddingTitle}.`;
+  const assigned = `Assigned to ${input.assignee}.`;
+  return send("/emails", [{
+    to: input.to,
+    subject: "Wedding task reminder",
+    text: `${lead}\n${assigned}\nOpen your checklist: ${input.checklistUrl}`,
+    html: `<p>${escapeHtml(lead)}</p><p>${escapeHtml(assigned)}</p><p><a href="${escapeHtml(input.checklistUrl)}">Open your checklist</a></p>`,
+  }], `task-reminder/${input.taskId}/${input.dueDate}`);
 }
 
 export function sendMemberInvitationEmail({ to, weddingTitle, role, invitationUrl }: { to: string; weddingTitle: string; role: string; invitationUrl: string }) {

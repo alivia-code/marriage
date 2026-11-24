@@ -5,6 +5,7 @@ const weddingMemberSchema = new Schema({
   accountId: { type: Schema.Types.ObjectId, ref: "Account", required: true },
   role: { type: String, enum: ["ADMIN", "MANAGER"], required: true },
   membershipStatus: { type: String, enum: ["ACTIVE", "INVITED", "REMOVED"], default: "ACTIVE", required: true },
+  taskReminderEmails: { type: Boolean, default: false },
 }, { timestamps: true, collection: "weddingMembers" });
 weddingMemberSchema.set("autoIndex", true);
 weddingMemberSchema.index({ weddingId: 1, accountId: 1 }, { unique: true });

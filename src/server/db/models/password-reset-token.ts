@@ -2,6 +2,7 @@ import { model, models, Schema, type InferSchemaType, type Model } from "mongoos
 
 const passwordResetTokenSchema = new Schema({
   accountId: { type: Schema.Types.ObjectId, ref: "Account", required: true },
+  email: { type: String },
   tokenHash: { type: String, required: true, unique: true, select: false },
   expiresAt: { type: Date, required: true },
   usedAt: { type: Date },

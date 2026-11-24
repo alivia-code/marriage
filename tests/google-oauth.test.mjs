@@ -187,6 +187,7 @@ for (const [label, profile] of [
     const response = await oauthCallback();
     assert.equal(redirectTarget(response).pathname, invitation);
     assert.equal(writes.mock.callCount(), profile.accountSubject ? 0 : 1);
+    if (writes.mock.callCount()) assert.equal(writes.mock.calls[0].arguments[1].$set.emailVerifiedFor, profile.email ?? thirdPartyEmail);
     assert.equal(sessions.mock.callCount(), 1);
   });
 }
@@ -198,8 +199,25 @@ test("a new Google signup still creates an account without a phone for profile c
   assert.equal(redirectTarget(response).pathname, "/dashboard");
   assert.equal(create.mock.callCount(), 1);
   assert.equal(create.mock.calls[0].arguments[0].phoneNumber, undefined);
+  assert.equal(create.mock.calls[0].arguments[0].emailVerifiedFor, undefined);
   assert.equal(writes.mock.callCount(), 0);
   assert.equal(sessions.mock.callCount(), 1);
+});
+
+test("a returning Google identity verifies only the same authoritative address saved on the account", async (t) => {
+  const email = "owner@gmail.com";
+  fixture(t, { email, accountSubject: subject });
+  const verify = t.mock.method(AccountModel, "updateOne", async () => ({}));
+  assert.equal(redirectTarget(await oauthCallback()).pathname, invitation);
+  assert.deepEqual(verify.mock.calls[0].arguments, [
+    { _id: id, accountStatus: "ACTIVE", googleSubject: subject, email }, { $set: { emailVerifiedFor: email } },
+  ]);
+
+  AccountModel.findOne.mock.mockImplementation(() => ({
+    select: async () => ({ _id: id, accountStatus: "ACTIVE", email: thirdPartyEmail }),
+  }));
+  assert.equal(redirectTarget(await oauthCallback()).pathname, invitation);
+  assert.equal(verify.mock.callCount(), 1);
 });
 
 test("unverified, suspended, mismatched, and invalid-state callbacks never link or sign in", async (t) => {
@@ -230,8 +248,9 @@ test("the reset email and successful password reset preserve only a workspace in
     return Response.json({ id: "fixture-email" });
   });
   AccountModel.findOne.mock.mockImplementation(() => ({ select: () => ({ lean: async () => ({ _id: id }) }) }));
-  t.mock.method(PasswordResetTokenModel, "create", async () => ({}));
-  t.mock.method(PasswordResetTokenModel, "findOneAndUpdate", async () => ({ accountId: id }));
+  const created = t.mock.method(PasswordResetTokenModel, "create", async () => ({}));
+  let resetAddress = thirdPartyEmail;
+  t.mock.method(PasswordResetTokenModel, "findOneAndUpdate", async () => ({ accountId: id, email: resetAddress }));
   t.mock.method(PasswordResetTokenModel, "updateMany", async () => ({}));
   t.mock.method(SessionModel, "deleteMany", async () => ({}));
   t.mock.method(mongoose, "startSession", async () => ({ withTransaction: (operation) => operation(), endSession: async () => {} }));
@@ -247,6 +266,11 @@ test("the reset email and successful password reset preserve only a workspace in
     assert.equal(response.status, 200);
     assert.equal((await response.json()).data.returnTo, expected);
     assert(response.cookies.has("mmm_session"));
+    const [filter, update] = AccountModel.findOneAndUpdate.mock.calls.at(-1).arguments;
+    assert.equal(filter.email, resetAddress);
+    assert.equal(update.$set.emailVerifiedFor, resetAddress);
+    assert.equal(created.mock.calls.at(-1).arguments[0].email, thirdPartyEmail);
+    resetAddress = undefined;
   }
 });
 

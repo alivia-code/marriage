@@ -144,3 +144,5 @@
   .filters button { flex: 1 0 auto; }
   .metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.reminderPreference { display: inline-flex; align-items: center; gap: .65rem; font-weight: 700; cursor: pointer; min-height: 2.75rem; }
+.reminderPreference input { width: 1.2rem; height: 1.2rem; accent-color: #742f40; }

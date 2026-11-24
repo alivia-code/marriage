@@ -4,6 +4,7 @@ const accountSchema = new Schema({
   fullName: { type: String, required: true, trim: true, maxlength: 120 },
   phoneNumber: { type: String, unique: true, sparse: true, trim: true },
   email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
+  emailVerifiedFor: { type: String, select: false },
   googleSubject: { type: String, unique: true, sparse: true, select: false },
   passwordHash: { type: String, select: false },
   accountStatus: { type: String, enum: ["ACTIVE", "SUSPENDED"], default: "ACTIVE", required: true },

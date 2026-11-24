@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/v1/jobs/task-reminders", "schedule": "30 3 * * *" }
+  ]
+}
