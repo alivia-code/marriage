@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   createContext,
   type ReactNode,
@@ -10,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { WebsiteContent, WeddingEvent, WeddingImage } from "../website-content";
+import type { WebsiteContent, WeddingEvent } from "../website-content";
 import { getWeddingMonogram } from "../wedding-monogram";
 import styles from "../styles/public-wedding-homepage.module.css";
 
@@ -154,7 +153,6 @@ export function InvitationTrigger({ children, className }: { children: ReactNode
 const sectionLinks = [
   { href: "#story", label: "Our Story" },
   { href: "#itinerary", label: "Ceremonial Itinerary" },
-  { href: "#gallery", label: "Gallery" },
   { href: "#rsvp", label: "Solemn RSVP" },
 ];
 
@@ -235,7 +233,6 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
             { href: "#itinerary", label: "Ceremonial Itinerary" },
             { href: "#sangeet", label: "Sangeet Jukebox" },
             { href: "#venue", label: content.venue || "Wedding venue" },
-            { href: "#gallery", label: "Fine Art Gallery" },
             { href: "#rsvp", label: "Solemn RSVP" },
             { href: "#wedding-themes", label: "Visual Themes" },
           ].map((link, index) => (
@@ -256,69 +253,6 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
           <p className={styles.unavailableNote}>This invitation website is for wedding guests.</p>
         </div>
       </aside>
-    </>
-  );
-}
-
-export function GalleryGrid({ images }: { images: readonly WeddingImage[] }) {
-  const [activeImage, setActiveImage] = useState<WeddingImage | null>(null);
-  const lightboxRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!activeImage) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setActiveImage(null);
-      if (event.key !== "Tab" || !lightboxRef.current) return;
-      const focusable = lightboxRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    lightboxRef.current?.querySelector<HTMLElement>("button")?.focus();
-    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", closeOnEscape); previousFocus?.focus(); };
-  }, [activeImage]);
-
-  return (
-    <>
-      <div className={styles.galleryGrid}>
-        {images.map((image, index) => (
-          <article className={styles.galleryCard} key={`${image.src}-${index}`}>
-            <button className={styles.galleryImageButton} onClick={() => setActiveImage(image)} type="button" aria-label={`Preview ${image.title || image.alt}`}>
-              <span className={styles.galleryImage}>
-                <Image alt={image.alt} fill sizes="(max-width: 600px) 90vw, (max-width: 900px) 45vw, (max-width: 1280px) 30vw, 380px" src={image.src} unoptimized={image.src.startsWith("/api/")} />
-                <span className={styles.galleryImageOverlay} aria-hidden="true">
-                  <span className="material-symbols-outlined">visibility</span>
-                  <span>Expand</span>
-                </span>
-              </span>
-            </button>
-            {(image.title || image.caption) && <div className={styles.galleryCaption}>
-              {image.title && <h3>{image.title}</h3>}
-              {image.caption && <p>{image.caption}</p>}
-            </div>}
-          </article>
-        ))}
-      </div>
-      {images.length > 0 && <p className={styles.unavailableNote}>Photos selected by the couple for their public wedding website.</p>}
-      {activeImage && (
-        <div className={styles.lightbox} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveImage(null); }}>
-          <div aria-labelledby="lightbox-title" aria-modal="true" className={styles.lightboxDialog} ref={lightboxRef} role="dialog" tabIndex={-1}>
-            <button aria-label="Close image preview" className={styles.lightboxClose} onClick={() => setActiveImage(null)} type="button">
-              <span className="material-symbols-outlined" aria-hidden="true">close</span>
-            </button>
-            <div className={styles.lightboxImage}>
-              <Image alt={activeImage.alt} fill sizes="90vw" src={activeImage.src} priority unoptimized={activeImage.src.startsWith("/api/")} />
-            </div>
-            <h2 id="lightbox-title">{activeImage.title || activeImage.alt}</h2>
-            <p>{activeImage.caption}</p>
-          </div>
-        </div>
-      )}
     </>
   );
 }

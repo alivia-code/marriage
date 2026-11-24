@@ -1,10 +1,10 @@
 # Make My Marriage
 
-Make My Marriage is a wedding planning and wedding website platform. It provides a private planning workspace for couples and authorised members, alongside guest-facing wedding websites, invitation RSVP flows, and a controlled gallery experience.
+Make My Marriage is a wedding planning and wedding website platform. It provides a private planning workspace for couples and authorised members, alongside guest-facing wedding websites, invitations, and RSVPs.
 
 ## Current scope
 
-This repository currently contains the application foundation only. Authentication, wedding management, invitations, gallery, and other product features have not yet been implemented.
+The workspace supports wedding onboarding, events, guest management, tasks, budget tracking, and website publishing.
 
 ## Technology foundation
 

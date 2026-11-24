@@ -136,7 +136,7 @@ export const demoWedding = {
     { title: "London Thumakda", film: "Queen", suggestedBy: "Pooja C.", votes: 35 },
     { title: "Kala Chashma", film: "Baar Baar Dekho", suggestedBy: "Groom Squad", votes: 68 },
   ],
-  gallery: [
+  artwork: [
     {
       src: "https://lh3.googleusercontent.com/aida-public/AB6AXuDzEwXK761O-bPkC5APxJxeH4uqjaZjFVvF-vFFEWL1pHgQdUHR1rz9rQyBl0zAB5l_4FJNZy6CAsbWLLIr43-ki5KocgTEzUg7qCQ1LTTDpmRNglEZ6Y9DkWz4RomSCO5V1aUM25TS44_pSdcjrj-OznldM6aqQPj4rzD0MX3eehHc19_EZ-c8AZZVPSyYf6bH1CLkhNF7OnTpZTjvAgnAYzUVV92s22YcvZSHNm_c",
       alt: "Bride and groom at sunrise on a palace terrace",

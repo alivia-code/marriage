@@ -7,7 +7,6 @@ import { connectToDatabase } from "@/server/db/mongodb";
 import { WeddingModel } from "@/server/db/models/wedding";
 import { WeddingMemberModel } from "@/server/db/models/wedding-member";
 import { WebsiteDraftModel } from "@/server/db/models/website-draft";
-import { GallerySettingsModel } from "@/server/db/models/gallery-settings";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { createEmptyWebsiteContent } from "@/modules/website/website-content";
 import { readJson } from "@/server/http/read-json";
@@ -73,7 +72,6 @@ export async function POST(request: NextRequest) {
           location: [input.city, input.state, input.country].filter(Boolean).join(", "),
         });
         await WebsiteDraftModel.create([{ weddingId: wedding._id, schemaVersion: 1, templateId: "EDITORIAL_ROMANCE", content, updatedBy: account._id }], { session: mongoSession });
-        await GallerySettingsModel.create([{ weddingId: wedding._id, enabled: false, uploadsAllowed: false, publicWebsiteEnabled: false, requireApproval: true }], { session: mongoSession });
         createdWedding = { _id: wedding._id, slug: wedding.slug };
       });
     } finally {

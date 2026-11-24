@@ -54,7 +54,7 @@ export function assertSameOrigin(request: Request) {
   }
 }
 
-export async function enforceAuthRateLimit(request: Request, action: "login" | "register" | "guest-rsvp" | "guest-music" | "admin-invite" | "password-reset" | "gallery-upload", identifier: string, limit: number) {
+export async function enforceAuthRateLimit(request: Request, action: "login" | "register" | "guest-rsvp" | "guest-music" | "admin-invite" | "password-reset", identifier: string, limit: number) {
   const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const key = hashToken(`${action}:${identifier.trim().toLowerCase()}:${forwardedFor}`);
   const now = new Date();

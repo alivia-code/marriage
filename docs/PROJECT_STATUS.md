@@ -187,6 +187,12 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - New invitations keep their original per-guest allowance. Guests can update the number attending each invited event. Older links keep one place per named guest.
 - Guest and invitation cards show allowances, and RSVP summaries distinguish replies from people attending. Verified desktop and mobile Chromium workflows, persisted headcounts, legacy links, and permission and event-scope checks. Lint, typecheck, all 26 tests, and the production build passed.
 
+### 24. Gallery and Cloudflare R2 retired
+
+- Removed private and public Gallery pages, upload and moderation APIs, dashboard controls, storage configuration, and the S3 client dependency.
+- Older website drafts and publications retain independent artwork. Retired upload references are skipped so stories, events, themes, and RSVPs still work. Existing database records and stored objects were left in place.
+- Verified retired routes return 404 and legacy drafts, publishing, theme switching, and mobile RSVPs work in Chromium with isolated Atlas records. Lint, typecheck, all 28 tests, and the production build passed.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

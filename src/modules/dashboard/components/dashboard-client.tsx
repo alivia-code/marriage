@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WebsiteContent, WebsiteTemplateId } from "@/modules/website/website-content";
 import { GuestManager } from "./guest-manager";
-import { GalleryManager } from "./gallery-manager";
 import { PartnerAdminManager } from "./partner-admin-manager";
 import { RsvpDashboard } from "./rsvp-dashboard";
 import { WeddingProfileManager } from "./wedding-profile-manager";
@@ -210,20 +209,18 @@ export function DashboardClient({ budgetPage = false }: { budgetPage?: boolean }
                 <label>Story<textarea value={story.copy} onChange={(e) => updateContent("story", draft.content.story.map((s, i) => i === index ? { ...s, copy: e.target.value } : s))} /></label>
                 <label>Short note<input value={story.note} onChange={(e) => updateContent("story", draft.content.story.map((s, i) => i === index ? { ...s, note: e.target.value } : s))} /></label>
                 <label>Chapter photograph (optional)
-                  <select value={draft.content.gallery.some((photo) => photo.src === story.photoSrc) ? story.photoSrc : ""} onChange={(e) => updateContent("story", draft.content.story.map((chapter, i) => i === index ? { ...chapter, photoSrc: e.target.value || undefined } : chapter))}>
+                  <select value={draft.content.artwork.some((photo) => photo.src === story.photoSrc) ? story.photoSrc : ""} onChange={(e) => updateContent("story", draft.content.story.map((chapter, i) => i === index ? { ...chapter, photoSrc: e.target.value || undefined } : chapter))}>
                     <option value="">No photograph</option>
-                    {draft.content.gallery.map((photo) => <option key={photo.src} value={photo.src}>{photo.title || photo.alt}</option>)}
+                    {draft.content.artwork.map((photo) => <option key={photo.src} value={photo.src}>{photo.title || photo.alt}</option>)}
                   </select>
                 </label>
-                {draft.content.gallery.filter((photo) => photo.src === story.photoSrc).slice(0, 1).map((photo) => {
-                  const uploadId = photo.src.startsWith(`/api/v1/public/weddings/${wedding.slug}/gallery/`) ? photo.src.split("/").at(-1) : null;
+                {draft.content.artwork.filter((photo) => photo.src === story.photoSrc).slice(0, 1).map((photo) => {
                   // eslint-disable-next-line @next/next/no-img-element
-                  return <img key={photo.src} className={styles.chapterPhoto} alt={photo.alt} src={uploadId ? `/api/v1/weddings/${wedding.id}/gallery/uploads/${uploadId}/image` : photo.src} />;
+                  return <img key={photo.src} className={styles.chapterPhoto} alt={photo.alt} src={photo.src} />;
                 })}
                 <button className={styles.danger} type="button" onClick={() => updateContent("story", draft.content.story.filter((_, i) => i !== index))}>Remove chapter</button>
               </div>)}
               <button className={styles.secondary} type="button" onClick={() => updateContent("story", [...draft.content.story, { date: "", place: "", title: "New chapter", copy: "", note: "" }])}>Add story chapter</button>
-              <p>To use an uploaded photo here, approve it in Private gallery and add it to the website draft. Save the draft to preview it, then publish when ready.</p>
             </fieldset>
 
             <fieldset className={styles.sectionEditor}><legend>Wedding events</legend>
@@ -237,7 +234,7 @@ export function DashboardClient({ budgetPage = false }: { budgetPage?: boolean }
                 <label>RSVP deadline<input value={draft.content.rsvpDeadline} onChange={(e) => updateContent("rsvpDeadline", e.target.value)} /></label>
                 <label>Concierge phone<input type="tel" value={draft.content.conciergePhone} onChange={(e) => updateContent("conciergePhone", e.target.value)} /></label>
               </div>
-              <p className={styles.notice}>Guest RSVP and song suggestions are available through approved invitation links. Gallery access is managed below.</p>
+              <p className={styles.notice}>Guest RSVP and song suggestions are available through approved invitation links.</p>
             </fieldset>
             <fieldset className={styles.sectionEditor}><legend>Music playlist</legend>
               {draft.content.songs.map((song, index) => <div className={styles.sectionEditor} key={index}>
@@ -249,10 +246,6 @@ export function DashboardClient({ budgetPage = false }: { budgetPage?: boolean }
               </div>)}
               <button className={styles.secondary} type="button" onClick={() => updateContent("songs", [...draft.content.songs, { title: "New song", film: "", suggestedBy: "Couple", votes: 0 }])}>Add playlist song</button>
             </fieldset>
-            <fieldset className={styles.sectionEditor}><legend>Public website gallery</legend>
-              <p>Only approved photos explicitly added here are included when you publish the website.</p>
-              {draft.content.gallery.length ? draft.content.gallery.map((photo, index) => <div className={styles.sectionEditor} key={photo.src}><p>{photo.title || `Photo ${index + 1}`}</p><label>Alternative text<input required maxLength={300} value={photo.alt} onChange={(e) => updateContent("gallery", draft.content.gallery.map((item, itemIndex) => itemIndex === index ? { ...item, alt: e.target.value } : item))} /></label><div className={styles.actions}><button className={styles.danger} type="button" onClick={() => updateContent("gallery", draft.content.gallery.filter((_, itemIndex) => itemIndex !== index))}>Remove from website draft</button></div></div>) : <p>No photos are selected for the public website.</p>}
-            </fieldset>
             <div className={styles.actions} data-editor-actions>
               <button className={styles.secondary} disabled={saving} onClick={() => void saveDraft()} type="button">{saving ? "Saving…" : "Save draft"}</button>
               <button className={styles.primary} disabled={saving} onClick={() => void publish()} type="button">{saving ? "Working…" : wedding.websiteVisibility === "PUBLIC" ? "Publish new version" : "Publish website"}</button>
@@ -260,9 +253,6 @@ export function DashboardClient({ budgetPage = false }: { budgetPage?: boolean }
             </div>
           </div>
         </section>
-        </div>
-        <div id="gallery" className={workspace.module} hidden={section !== "gallery"}>
-        {visited.has("gallery") && <GalleryManager weddingId={wedding.id} slug={wedding.slug} publicationRevision={publicationRevision} events={draft.content.events.map((event) => ({ id: event.id, title: event.title }))} websiteGalleryIds={draft.content.gallery.map((photo) => photo.src.split("/").at(-1) ?? "")} onAddToWebsite={(entry) => updateContent("gallery", [...draft.content.gallery, entry])} />}
         </div>
       </>}
     </DashboardShell>

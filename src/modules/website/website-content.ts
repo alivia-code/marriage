@@ -5,7 +5,6 @@ export type WebsiteTemplateId = z.infer<typeof websiteTemplateSchema>;
 
 const text = (max: number) => z.string().trim().max(max);
 const websiteImageUrl = z.string().refine((value) => {
-  if (/^\/api\/v1\/public\/weddings\/[a-z0-9-]+\/gallery\/[a-f\d]{24}$/i.test(value)) return true;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && url.hostname === "lh3.googleusercontent.com";
@@ -46,22 +45,46 @@ export const editEventSchema = websiteEventSchema.omit({ id: true, visibility: t
   .extend({ visibility: eventVisibility.optional() });
 export const MAX_WEBSITE_EVENTS = 30;
 
-export const websiteContentSchema = z.object({
+const artworkSchema = z.object({ src: websiteImageUrl, alt: text(300).min(1), title: text(160) });
+const contentSchema = z.object({
   couple: text(160).min(1), bride: text(120).min(1), groom: text(120).min(1),
   date: z.iso.date().nullable(), dateLabel: text(80), location: text(160), venue: text(200), heroLine: text(200),
   invitation: z.object({ title: text(160), copy: text(1500), hostLine: text(500), location: text(200) }),
   story: z.array(z.object({ date: text(80), place: text(100), title: text(120).min(1), copy: text(2000), note: text(200), photoSrc: websiteImageUrl.optional() })).max(12),
   events: z.array(websiteEventSchema).max(MAX_WEBSITE_EVENTS),
   songs: z.array(z.object({ title: text(160).min(1), film: text(120), suggestedBy: text(120), votes: z.number().int().min(0).max(1_000_000) })).max(100),
-  gallery: z.array(z.object({ src: websiteImageUrl, alt: text(300).min(1), title: text(160), caption: text(500) })).max(50),
+  artwork: z.array(artworkSchema).max(50).default([]),
   venueStory: text(3000), venueAddress: text(500),
   venueDetails: z.array(z.object({ icon: text(50), title: text(160), text: text(500) })).max(20),
   rsvpDeadline: text(80), conciergePhone: text(32),
 });
 
+function normalizeWebsiteArtwork(input: unknown) {
+  if (!input || typeof input !== "object") return input;
+  const { gallery: legacyArtwork, ...content } = input as Record<string, unknown>;
+  if (content.artwork === undefined && Array.isArray(legacyArtwork)) {
+    content.artwork = legacyArtwork.flatMap((photo: unknown) => {
+      const parsed = artworkSchema.safeParse(photo);
+      return parsed.success ? [parsed.data] : [];
+    });
+  }
+  if (Array.isArray(content.story)) {
+    content.story = content.story.map((chapter: unknown) => {
+      if (!chapter || typeof chapter !== "object" || !("photoSrc" in chapter) ||
+        typeof chapter.photoSrc !== "string" ||
+        !/^\/api\/v1\/public\/weddings\/[a-z0-9-]+\/gallery\/[a-f\d]{24}$/i.test(chapter.photoSrc)) return chapter;
+      return { ...chapter, photoSrc: undefined };
+    });
+  }
+  return content;
+}
+
+// Old snapshots can contain images from the retired upload paths. Keep independent artwork.
+export const websiteContentSchema = z.preprocess(normalizeWebsiteArtwork, contentSchema);
+export const websiteDraftUpdateContentSchema = z.preprocess(normalizeWebsiteArtwork, contentSchema.partial({ events: true }));
+
 export type WebsiteContent = z.infer<typeof websiteContentSchema>;
 export type WeddingEvent = WebsiteContent["events"][number];
-export type WeddingImage = WebsiteContent["gallery"][number];
 
 export function getPublicWebsiteContent(content: WebsiteContent): WebsiteContent {
   return { ...content, events: content.events.filter((event) => event.visibility === "PUBLIC") };
@@ -82,6 +105,6 @@ export function createEmptyWebsiteContent(input: {
     couple, bride: input.brideName, groom: input.groomName, date: input.weddingDate,
     dateLabel, location: input.location, venue: input.venue, heroLine: "Together Forever",
     invitation: { title: couple, copy: "", hostLine: "", location: [input.venue, input.location].filter(Boolean).join(" · ") },
-    story: [], events: [], songs: [], gallery: [], venueStory: "", venueAddress: [input.venue, input.location].filter(Boolean).join(", "), venueDetails: [], rsvpDeadline: "", conciergePhone: "",
+    story: [], events: [], songs: [], artwork: [], venueStory: "", venueAddress: [input.venue, input.location].filter(Boolean).join(", "), venueDetails: [], rsvpDeadline: "", conciergePhone: "",
   };
 }

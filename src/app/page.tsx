@@ -15,9 +15,9 @@ const features = [
   { icon: "calendar_month", title: "Events & calendar", text: "Keep every ceremony, time, and venue in one schedule." },
   { icon: "groups", title: "Guests & families", text: "Group households and choose which events each guest can attend." },
   { icon: "mail", title: "Invitations & RSVPs", text: "Send private invitations and see how many people are coming to each celebration." },
-  { icon: "web", title: "Your wedding website", text: "Share your story, schedule, and photos when you’re ready to publish." },
+  { icon: "web", title: "Your wedding website", text: "Share your story, schedule, and venue details when you’re ready to publish." },
   { icon: "group_add", title: "Plan together", text: "Invite a partner or planner with Admin or Manager access." },
-  { icon: "music_note", title: "Music & memories", text: "Collect song suggestions and choose which photos to share." },
+  { icon: "music_note", title: "Wedding playlist", text: "Collect song suggestions and share your celebration playlist." },
 ];
 
 const steps = [

@@ -6,12 +6,12 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { assertSameOrigin } from "@/server/auth/session";
 import { requireWeddingAdmin } from "@/modules/website/services/website-access";
-import { createEventSchema, eventTimeOrderMessage, websiteContentSchema, websiteEventSchema, websiteTemplateSchema } from "@/modules/website/website-content";
+import { createEventSchema, eventTimeOrderMessage, websiteContentSchema, websiteDraftUpdateContentSchema, websiteEventSchema, websiteTemplateSchema } from "@/modules/website/website-content";
 import { readJson } from "@/server/http/read-json";
 
 const updateSchema = z.object({
   templateId: websiteTemplateSchema,
-  content: websiteContentSchema.partial({ events: true }),
+  content: websiteDraftUpdateContentSchema,
 });
 
 type RouteProps = { params: Promise<{ weddingId: string }> };

@@ -222,7 +222,6 @@
 .primaryButton,
 .eventPrimaryButton,
 .eventSecondaryButton,
-.galleryAddDisabled,
 .shortcutButton,
 .shortcutDisabled {
   display: inline-flex;
@@ -351,8 +350,7 @@
 }
 
 .drawerClose,
-.modalClose,
-.lightboxClose {
+.modalClose {
   display: grid;
   width: 2.5rem;
   height: 2.5rem;
@@ -595,8 +593,7 @@
 }
 
 .primaryButton:disabled,
-.secondaryButton:disabled,
-.galleryAddDisabled:disabled {
+.secondaryButton:disabled {
   cursor: not-allowed;
   opacity: 0.52;
 }
@@ -694,8 +691,7 @@
 .sectionHeading h2,
 .venueContent h2,
 .rsvpAside h2,
-.rsvpFormWrap h2,
-.galleryHeading h2 {
+.rsvpFormWrap h2 {
   margin: 0;
   color: var(--primary);
   font-family: var(--font-heading);
@@ -1290,172 +1286,6 @@
   font-style: italic;
 }
 
-.gallerySection {
-  background: var(--bg-card);
-}
-
-.galleryHeading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 2rem;
-  margin-bottom: 2.5rem;
-}
-
-.galleryHeading h2 {
-  font-size: clamp(2.25rem, 4vw, 3.5rem);
-}
-
-.galleryHeading p:not(.eyebrow) {
-  margin: 0.65rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.galleryActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.55rem;
-}
-
-.galleryAddDisabled {
-  min-height: 2.85rem;
-  padding: 0.7rem 0.95rem;
-  background: transparent;
-  color: var(--primary);
-}
-
-.galleryGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.2rem;
-}
-
-.galleryCard {
-  min-width: 0;
-  padding: 0.55rem;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-card);
-  box-shadow: var(--shadow-soft);
-}
-
-.galleryImageButton {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: var(--bg-accent);
-  cursor: zoom-in;
-  text-align: left;
-}
-
-.galleryImage {
-  position: relative;
-  display: block;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-}
-
-.galleryImage img {
-  object-fit: cover;
-  transition: transform 450ms ease;
-}
-
-.galleryImageButton:hover img {
-  transform: scale(1.035);
-}
-
-.galleryImageOverlay {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 2rem 0.8rem 0.65rem;
-  background: linear-gradient(transparent, rgb(24 14 17 / 62%));
-  color: #fff;
-  font-size: 0.6rem;
-  letter-spacing: 0.13em;
-  opacity: 0;
-  text-transform: uppercase;
-  transition: opacity 180ms ease;
-}
-
-.galleryImageButton:hover .galleryImageOverlay,
-.galleryImageButton:focus-visible .galleryImageOverlay {
-  opacity: 1;
-}
-
-.galleryCaption {
-  padding: 0.8rem 0.45rem 0.5rem;
-}
-
-.galleryCaption h3 {
-  margin: 0;
-  color: var(--primary);
-  font-family: var(--font-heading);
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.galleryCaption p {
-  margin: 0.25rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  line-height: 1.55;
-}
-
-.lightbox {
-  position: fixed;
-  z-index: 80;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  overflow: auto;
-  padding: 1rem;
-  background: rgb(20 13 15 / 92%);
-}
-
-.lightboxDialog {
-  position: relative;
-  width: min(100%, 70rem);
-  padding-top: 3rem;
-  color: #fff;
-}
-
-.lightboxImage {
-  position: relative;
-  width: 100%;
-  max-height: 68svh;
-  aspect-ratio: 4 / 3;
-}
-
-.lightboxImage img {
-  object-fit: contain;
-}
-
-.lightboxClose {
-  position: absolute;
-  top: 0;
-  right: 0;
-  border-color: rgb(255 255 255 / 45%);
-  color: #fff;
-}
-
-.lightboxDialog h2 {
-  margin: 0.8rem 0 0;
-  font-family: var(--font-heading);
-  font-size: 1.2rem;
-  font-weight: 400;
-}
-
-.lightboxDialog p {
-  margin: 0.3rem 0 0;
-  color: rgb(255 255 255 / 72%);
-  font-size: 0.75rem;
-}
-
 .rsvpSection {
   display: grid;
   grid-template-columns: minmax(16rem, 0.72fr) minmax(0, 1.28fr);
@@ -2018,7 +1848,6 @@
 }
 
 @media (min-width: 601px) and (max-width: 900px) {
-  .galleryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 600px) {
@@ -2129,8 +1958,7 @@
   }
 
   .sectionHeading h2,
-  .venueContent h2,
-  .galleryHeading h2 {
+  .venueContent h2 {
     font-size: clamp(2rem, 10vw, 2.8rem);
   }
 
@@ -2184,29 +2012,6 @@
 
   .venueFacts {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .galleryHeading {
-    align-items: start;
-    flex-direction: column;
-    margin-bottom: 1.7rem;
-  }
-
-  .galleryActions {
-    justify-content: start;
-  }
-
-  .galleryGrid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
-
-  .galleryCaption h3 {
-    font-size: 1rem;
-  }
-
-  .galleryImageOverlay {
-    opacity: 1;
   }
 
   .rsvpControls { flex: 1 1 100%; }

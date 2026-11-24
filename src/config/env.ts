@@ -19,10 +19,6 @@ const environmentSchema = z.object({
   RESEND_FROM_EMAIL: resendSender.optional(),
   OTP_PROVIDER_API_KEY: z.string().trim().min(1).optional(),
   OTP_PROVIDER_NAME: z.string().trim().min(1).optional(),
-  R2_ACCOUNT_ID: z.string().trim().min(1).optional(),
-  R2_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
-  R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
-  R2_BUCKET_NAME: z.string().trim().min(1).optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -36,10 +32,6 @@ const parsedEnvironment = environmentSchema.safeParse({
   RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL?.trim() || undefined,
   OTP_PROVIDER_API_KEY: process.env.OTP_PROVIDER_API_KEY,
   OTP_PROVIDER_NAME: process.env.OTP_PROVIDER_NAME,
-  R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
-  R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
-  R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
-  R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
   NODE_ENV: process.env.NODE_ENV,
 });
 
@@ -65,8 +57,4 @@ if (env.RESEND_API_KEY) {
       url.pathname !== "/" || url.search || url.hash) {
     throw new Error("Resend requires NEXT_PUBLIC_APP_URL to be the application HTTPS origin. Local loopback HTTP is supported in development.");
   }
-}
-const r2Configuration = [env.R2_ACCOUNT_ID, env.R2_ACCESS_KEY_ID, env.R2_SECRET_ACCESS_KEY, env.R2_BUCKET_NAME];
-if (r2Configuration.some(Boolean) && !r2Configuration.every(Boolean)) {
-  throw new Error("R2 configuration requires R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME.");
 }

@@ -7,7 +7,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { weddingId } = await params;
     const access = await requireWeddingPlanner(request, weddingId);
-    const data = await getDashboardOverview(access.weddingId, access.role === "ADMIN");
+    const data = await getDashboardOverview(access.weddingId);
     return NextResponse.json({ success: true, data }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return errorResponse(error);

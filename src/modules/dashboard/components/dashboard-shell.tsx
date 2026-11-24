@@ -12,7 +12,6 @@ const navigation = [
   ["invitations", "mail", "Invitations"],
   ["rsvp", "how_to_reg", "RSVP Breakdown"],
   ["website", "web", "Website Builder"],
-  ["gallery", "photo_library", "Gallery"],
   ["profile", "settings", "Wedding Details"],
   ["partner", "group_add", "Members"],
 ] as const;

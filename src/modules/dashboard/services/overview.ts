@@ -4,11 +4,10 @@ import { FamilyGroupModel } from "@/server/db/models/family-group";
 import { GuestInvitationModel } from "@/server/db/models/guest-invitation";
 import { GuestRsvpModel } from "@/server/db/models/guest-rsvp";
 import { WeddingEventModel } from "@/server/db/models/wedding-event";
-import { GalleryUploadModel } from "@/server/db/models/gallery-upload";
 
-export async function getDashboardOverview(weddingId: Types.ObjectId, includeGallery = true) {
+export async function getDashboardOverview(weddingId: Types.ObjectId) {
   const now = new Date();
-  const [guests, families, invitationCounts, eventRecords, photosPending] = await Promise.all([
+  const [guests, families, invitationCounts, eventRecords] = await Promise.all([
     GuestModel.countDocuments({ weddingId, status: "ACTIVE" }),
     FamilyGroupModel.countDocuments({ weddingId }),
     GuestInvitationModel.aggregate<{ _id: string; count: number }>([
@@ -17,7 +16,6 @@ export async function getDashboardOverview(weddingId: Types.ObjectId, includeGal
     ]),
     WeddingEventModel.find({ weddingId, $or: [{ isIncludedInDraft: true }, { isPublished: true }] })
       .select("eventKey draftData publishedData isIncludedInDraft isPublished").lean(),
-    includeGallery ? GalleryUploadModel.countDocuments({ weddingId, approvalStatus: "PENDING" }) : null,
   ]);
   const published = new Map(eventRecords.flatMap((record) => record.isPublished && record.publishedData ? [[record.eventKey, record.publishedData.title] as const] : []));
   const events = eventRecords.flatMap(({ isIncludedInDraft, draftData, isPublished }) => isIncludedInDraft ? [{
@@ -45,7 +43,7 @@ export async function getDashboardOverview(weddingId: Types.ObjectId, includeGal
   ]);
   const count = (status: string) => invitationCounts.find((entry) => entry._id === status)?.count ?? 0;
   return {
-    guests, families, photosPending, events,
+    guests, families, events,
     invitationsActive: count("APPROVED") + count("SENT"),
     invitationsPending: count("PENDING_APPROVAL"),
     accepted: rsvp?.totals.find((entry) => entry._id === "ACCEPTED")?.count ?? 0,

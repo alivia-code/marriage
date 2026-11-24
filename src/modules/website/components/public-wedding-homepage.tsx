@@ -2,7 +2,6 @@ import Image from "next/image";
 import {
   AddToCalendarLink,
   CopyConciergeButton,
-  GalleryGrid,
   InvitationTrigger,
   SiteHeader,
   WeddingSiteShell,
@@ -14,19 +13,17 @@ import type { WebsiteContent, WebsiteTemplateId, WeddingEvent } from "../website
 import { GuestRsvpForm } from "@/modules/invitations/components/guest-rsvp-form";
 import { GuestMusicWidget } from "@/modules/invitations/components/guest-music-widget";
 
-const sectionIds = ["hero", "story", "itinerary", "sangeet", "venue", "gallery", "rsvp"] as const;
+const sectionIds = ["hero", "story", "itinerary", "sangeet", "venue", "rsvp"] as const;
 
 type GuestInvitationView = { token: string; guests: { id: string; fullName: string; allowedHeadcount: number }[]; events: WeddingEvent[] };
 
-export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation, preview, photoUrl = (src) => src }: {
+export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation, preview }: {
   wedding: WebsiteContent;
   templateId?: WebsiteTemplateId;
   invitation?: GuestInvitationView;
   preview?: boolean;
-  photoUrl?: (src: string) => string;
 }) {
-  const gallery = wedding.gallery.map((photo) => ({ ...photo, src: photoUrl(photo.src) }));
-  const [coupleImage, sangeetImage, stationeryImage] = gallery;
+  const [coupleImage, sangeetImage, stationeryImage] = wedding.artwork;
   const heroPhotos = [coupleImage, sangeetImage, stationeryImage].filter(Boolean);
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([wedding.venueAddress, wedding.venue, wedding.location].filter(Boolean).join(", "))}`;
   const initialTheme = ({ EDITORIAL_ROMANCE: "editorial-romance", MODERN_CLASSIC: "modern-classic", INDIAN_CONTEMPORARY: "indian-contemporary", INTIMATE_CELEBRATION: "intimate-celebration" } as const)[templateId];
@@ -55,7 +52,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
             </div>
             {heroPhotos.length > 0 && <div className={styles.heroArtwork} aria-label="Wedding keepsakes and celebration photographs">
               {heroPhotos.map((photo, index) => <figure className={styles.heroPhoto} key={`${photo.src}-${index}`}>
-                <Image alt={photo.alt} fill priority={index === 0} sizes={index === 0 ? "(max-width: 800px) 92vw, 45vw" : "(max-width: 800px) 46vw, 18vw"} src={photo.src} unoptimized={photo.src.startsWith("/api/")} />
+                <Image alt={photo.alt} fill priority={index === 0} sizes={index === 0 ? "(max-width: 800px) 92vw, 45vw" : "(max-width: 800px) 46vw, 18vw"} src={photo.src} />
                 {photo.title && <figcaption>{photo.title}</figcaption>}
               </figure>)}
             </div>}
@@ -74,8 +71,8 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
                 <div className={styles.storyMarker} aria-hidden="true"><span>0{index + 1}</span></div>
                 <div className={styles.storyMeta}><span>{chapter.date}</span><span>{chapter.place}</span></div>
                 <h3>{chapter.title}</h3>
-                {wedding.gallery.filter((photo) => photo.src === chapter.photoSrc).slice(0, 1).map((photo) => (
-                  <Image key={photo.src} className={styles.storyPhoto} src={photoUrl(photo.src)} alt={photo.alt} width={720} height={480} unoptimized />
+                {wedding.artwork.filter((photo) => photo.src === chapter.photoSrc).slice(0, 1).map((photo) => (
+                  <Image key={photo.src} className={styles.storyPhoto} src={photo.src} alt={photo.alt} width={720} height={480} unoptimized />
                 ))}
                 <p>{chapter.copy}</p>
                 <span className={styles.storyNote}>{chapter.note}</span>
@@ -119,7 +116,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
             <p className={styles.eyebrow}>Music &amp; Celebration</p>
             <h2 id="sangeet-title">Sangeet Music</h2>
             {sangeetImage && <div className={styles.musicArtwork}>
-              <Image alt={sangeetImage.alt} fill sizes="(max-width: 800px) 92vw, 37vw" src={sangeetImage.src} unoptimized={sangeetImage.src.startsWith("/api/")} />
+              <Image alt={sangeetImage.alt} fill sizes="(max-width: 800px) 92vw, 37vw" src={sangeetImage.src} />
               {sangeetImage.title && <span className={styles.musicArtworkCaption}>{sangeetImage.title}</span>}
             </div>}
           </div>
@@ -141,7 +138,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
 
         <section className={`${styles.section} ${styles.venueSection}`} data-has-artwork={Boolean(coupleImage)} id={sectionIds[4]} aria-labelledby="venue-title" tabIndex={-1}>
           {coupleImage && <div className={styles.venueImage}>
-            <Image alt={coupleImage.alt} fill sizes="(max-width: 800px) 92vw, 45vw" src={coupleImage.src} unoptimized={coupleImage.src.startsWith("/api/")} />
+            <Image alt={coupleImage.alt} fill sizes="(max-width: 800px) 92vw, 45vw" src={coupleImage.src} />
             {wedding.location && <span className={styles.venueImageLabel}>Destination {wedding.location}</span>}
           </div>}
           <div className={styles.venueContent}>
@@ -172,22 +169,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.gallerySection}`} id={sectionIds[5]} aria-labelledby="gallery-title" tabIndex={-1}>
-          <div className={styles.galleryHeading}>
-            <div>
-              <p className={styles.eyebrow}>Visual Keepsakes</p>
-              <h2 id="gallery-title">Fine Art Gallery</h2>
-              <p>Moments shared by the couple and their guests</p>
-            </div>
-            <div className={styles.galleryActions}>
-              <p>Photos selected by the couple</p>
-            </div>
-          </div>
-          {!wedding.gallery.length && <p className={styles.unavailableNote}>The couple’s selected photos will appear here.</p>}
-          <GalleryGrid images={gallery} />
-        </section>
-
-        <section className={`${styles.section} ${styles.rsvpSection}`} id={sectionIds[6]} aria-labelledby="rsvp-title" tabIndex={-1}>
+        <section className={`${styles.section} ${styles.rsvpSection}`} id={sectionIds[5]} aria-labelledby="rsvp-title" tabIndex={-1}>
           <div className={styles.rsvpAside}>
             <h2>With Love<br /><em>&amp; Anticipation</em></h2>
             <p>We would be honoured by your presence as we begin our forever together.</p>

@@ -11,7 +11,7 @@ test("the monogram can be calculated outside the client component tree", () => {
 test("story photographs are optional and use the same approved sources as website photos", () => {
   const content = createEmptyWebsiteContent({ brideName: "Riya", groomName: "Aarav", weddingDate: null, venue: "", location: "" });
   const chapter = { title: "Our first meeting", date: "", place: "", copy: "", note: "" };
-  const photoSrc = "/api/v1/public/weddings/test-wedding/gallery/0123456789abcdef01234567";
+  const photoSrc = "https://lh3.googleusercontent.com/independent-wedding-artwork";
   assert.equal(websiteContentSchema.parse({ ...content, story: [chapter] }).story[0].photoSrc, undefined);
   assert.equal(websiteContentSchema.parse({ ...content, story: [{ ...chapter, photoSrc }] }).story[0].photoSrc, photoSrc);
   assert.equal(websiteContentSchema.safeParse({ ...content, story: [{ ...chapter, photoSrc: "https://example.test/photo.jpg" }] }).success, false);
@@ -49,8 +49,22 @@ test("events default to public for legacy content and can be marked invitation-o
 
 test("website content validation enforces URL and collection constraints", () => {
   const content = createEmptyWebsiteContent({ brideName: "Riya", groomName: "Aarav", weddingDate: null, venue: "", location: "" });
-  assert.equal(websiteContentSchema.safeParse({ ...content, gallery: [{ src: "not-a-url", alt: "", title: "", caption: "" }] }).success, false);
+  assert.equal(websiteContentSchema.safeParse({ ...content, artwork: [{ src: "not-a-url", alt: "", title: "" }] }).success, false);
   assert.equal(websiteContentSchema.safeParse({ ...content, story: Array.from({ length: 13 }, (_, i) => ({ date: "", place: "", title: `Chapter ${i}`, copy: "", note: "" })) }).success, false);
+});
+
+test("legacy upload references do not block old drafts and publications after Gallery removal", () => {
+  const content = createEmptyWebsiteContent({ brideName: "Riya", groomName: "Aarav", weddingDate: null, venue: "", location: "" });
+  delete content.artwork;
+  const retired = "/api/v1/public/weddings/test-wedding/gallery/0123456789abcdef01234567";
+  const external = "https://lh3.googleusercontent.com/retained-wedding-artwork";
+  const chapter = { title: "Our first meeting", date: "", place: "", copy: "", note: "" };
+  const parsed = websiteContentSchema.parse({ ...content, story: [{ ...chapter, photoSrc: retired }, { ...chapter, photoSrc: external }],
+    gallery: [{ src: retired, alt: "Retired upload", title: "" }, { src: external, alt: "Retained artwork", title: "" }] });
+  assert.equal(parsed.story[0].photoSrc, undefined);
+  assert.equal(parsed.story[1].photoSrc, external);
+  assert.deepEqual(parsed.artwork, [{ src: external, alt: "Retained artwork", title: "" }]);
+  assert.equal("gallery" in parsed, false);
 });
 
 test("new events require venue details and an end time after the start", () => {
