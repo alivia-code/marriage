@@ -87,3 +87,21 @@ test("directions accept Google Maps links and reject unrelated or unsafe URLs", 
     assert.equal(editEventSchema.safeParse({ mapsUrl }).success, false);
   }
 });
+
+test("event livestreams accept specific HTTPS YouTube links and normalize them to a watch URL", () => {
+  const videoId = "AbC_123-xYz";
+  const watch = `https://www.youtube.com/watch?v=${videoId}`;
+  for (const youtubeLivestreamUrl of [watch, `https://youtu.be/${videoId}?si=tracking`, `https://youtube.com/live/${videoId}?si=tracking`]) {
+    assert.equal(editEventSchema.parse({ youtubeLivestreamUrl }).youtubeLivestreamUrl, watch);
+  }
+  assert.deepEqual(editEventSchema.parse({}), {});
+  assert.equal(editEventSchema.parse({ youtubeLivestreamUrl: "" }).youtubeLivestreamUrl, "");
+  for (const youtubeLivestreamUrl of [
+    `http://www.youtube.com/live/${videoId}`, `https://www.youtube.com.example.test/live/${videoId}`,
+    `https://user@www.youtube.com/live/${videoId}`, `https://youtu.be:8443/${videoId}`,
+    `https://youtube.com/redirect?q=${watch}`, `https://youtube.com/@channel/live`,
+    `https://youtube.com/watch?v=${videoId}&v=other`, "https://youtu.be/short", "javascript:alert(1)",
+  ]) {
+    assert.equal(editEventSchema.safeParse({ youtubeLivestreamUrl }).success, false);
+  }
+});

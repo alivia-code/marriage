@@ -16,6 +16,7 @@ const eventFields = {
   attire: { type: String, default: "", maxlength: 200 },
   note: { type: String, default: "", maxlength: 300 },
   mapsUrl: { type: String, default: "", maxlength: 2048 },
+  youtubeLivestreamUrl: { type: String, maxlength: 2048 },
   visibility: { type: String, enum: ["PUBLIC", "PRIVATE"], required: true, default: "PUBLIC" },
 };
 const weddingEventSchema = new Schema({

@@ -96,6 +96,9 @@ function EventEditor({ initial, onClose, onSave }: {
       <label>Dress Code (optional)<input maxLength={200} value={values.attire} onChange={(event) => change("attire", event.target.value)} /></label>
       <label>Additional Instructions (optional)<textarea rows={2} maxLength={300} value={values.note} onChange={(event) => change("note", event.target.value)} /></label>
       <label>Google Maps Link (optional)<input type="url" maxLength={2048} value={values.mapsUrl ?? ""} onChange={(event) => change("mapsUrl", event.target.value)} /></label>
+      <label>YouTube livestream link (optional)
+        <input type="url" inputMode="url" maxLength={2048} placeholder="https://www.youtube.com/live/…" value={values.youtubeLivestreamUrl ?? ""} onChange={(event) => change("youtubeLivestreamUrl", event.target.value)} />
+      </label>
       <details className={styles.details}>
         <summary>Additional event details</summary>
         <div className={styles.formPair}>
@@ -180,11 +183,12 @@ export function EventsCalendar({ weddingId, weddingDate, defaultVenue, openAdd, 
 
   async function saveEvent(input: WeddingEvent, initial: WeddingEvent) {
     if (!events) return;
-    const { id, startTime, endTime, ...details } = input;
+    const { id, startTime, endTime, youtubeLivestreamUrl, ...details } = input;
     const body = {
       ...details,
       ...(!id || startTime !== initial.startTime ? { startTime } : {}),
       ...(!id || endTime !== initial.endTime ? { endTime } : {}),
+      ...(!id || (youtubeLivestreamUrl ?? "") !== (initial.youtubeLivestreamUrl ?? "") ? { youtubeLivestreamUrl } : {}),
     };
     const { event } = await workspaceApi<{ event: WeddingEvent }>(id ? `${endpoint}/${encodeURIComponent(id)}` : endpoint, {
       method: id ? "PATCH" : "POST", body: JSON.stringify(body),

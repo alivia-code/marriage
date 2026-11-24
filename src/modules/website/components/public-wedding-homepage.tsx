@@ -100,6 +100,9 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
                   <EventDetails event={event} />
                   {event.description && <p className={styles.eventDescription}>{event.description}</p>}
                   <div className={styles.eventActions}>
+                    {event.youtubeLivestreamUrl && <a className={styles.secondaryButton} href={event.youtubeLivestreamUrl} target="_blank" rel="noopener noreferrer">
+                      Watch Live<span className={styles.srOnly}> for {event.title} on YouTube (opens in a new tab)</span>
+                    </a>}
                     {invitation?.events.some((assigned) => assigned.id === event.id) && <a className={styles.eventPrimaryButton} href="#rsvp">RSVP <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>}
                     <AddToCalendarLink event={event} couple={wedding.couple} />
                   </div>

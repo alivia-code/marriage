@@ -28,11 +28,36 @@ const mapsUrl = text(2048).refine((value) => {
   }
 }, "Enter a valid HTTPS Google Maps link.");
 
+const youtubeLivestreamUrl = text(2048).transform((value, ctx) => {
+  if (!value) return "";
+  let videoId: string | undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password && !url.port) {
+      if (url.hostname === "youtu.be") {
+        videoId = /^\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];
+      } else if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname)) {
+        const watchIds = url.searchParams.getAll("v");
+        videoId = url.pathname === "/watch" && watchIds.length === 1
+          ? watchIds[0]
+          : /^\/live\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];
+      }
+    }
+  } catch {
+    // Treat malformed URLs like unsupported YouTube links.
+  }
+  if (videoId && /^[\w-]{11}$/.test(videoId)) return `https://www.youtube.com/watch?v=${videoId}`;
+
+  ctx.addIssue({ code: "custom", message: "Enter an HTTPS YouTube livestream link for a specific video." });
+  return z.NEVER;
+});
+
 export const websiteEventSchema = z.object({
   id: z.string().trim().min(1).max(64), title: text(120).min(1), date: z.iso.date(), dateLabel: text(80),
   startTime: eventTime, endTime: z.union([eventTime, z.literal("")]).optional(),
   ceremony: text(80), venue: text(200), address: text(300), description: text(1500), attire: text(200), note: text(300),
   mapsUrl: mapsUrl.optional(),
+  youtubeLivestreamUrl: youtubeLivestreamUrl.optional(),
   visibility: eventVisibility.default("PUBLIC"),
 });
 export const eventTimeOrderMessage = "End time must be after start time.";

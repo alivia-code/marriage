@@ -205,6 +205,12 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Sharing uses the existing secure link and leaves email delivery, RSVP, replacement, and revocation on their existing paths.
 - Fixed a transaction option that prevented Admins from replacing an approved link. Desktop and mobile Chromium verified the WhatsApp message, Admin and Manager permissions, link replacement and revocation, and RSVP persistence. Lint, typecheck, 43 tests, and the production build passed.
 
+### 28. Wedding event livestream links
+
+- Admins and Managers can add, edit, or remove an optional YouTube livestream link in Events & Calendar. The event editor accepts HTTPS links for a specific video and saves the canonical YouTube watch URL.
+- Draft previews and published wedding sites show a Watch Live action on events with a link. Changes follow the existing publish and event visibility rules.
+- Verified Admin creation, Manager editing and removal, URL validation, persistence, and draft and published separation in desktop and mobile Chromium. Lint, typecheck, all 45 tests, and the production build passed.
+
 ### 29. Invitation reuse and password recovery
 
 - Admins can verify and reuse an active invitation URL from the original email or a saved copy after reloading the dashboard. Verification matches the stored token hash and leaves the original link active.
