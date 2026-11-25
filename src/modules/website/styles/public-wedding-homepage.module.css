@@ -1,11 +1,11 @@
 .site {
-  --bg-page: #faf5ee;
-  --bg-card: #fffdf9;
-  --bg-accent: #f2e6da;
-  --primary: #742f40;
+  --bg-page: #fff8f7;
+  --bg-card: #fffdfc;
+  --bg-accent: #fde9eb;
+  --primary: #58192a;
   --primary-hover: #58192a;
   --secondary: #925361;
-  --accent-gold: #c5a88e;
+  --accent-gold: #c5a059;
   --text-main: #331a21;
   --text-muted: #6e5359;
   --border-subtle: #d8c1c4;
@@ -13,6 +13,7 @@
   --font-body: var(--font-jakarta), Arial, sans-serif;
   --font-accent: var(--font-script), cursive;
   --radius: 0.875rem;
+  --storybook-tint: color-mix(in srgb, var(--bg-accent) 50%, var(--bg-page));
   --shadow-soft: 0 12px 32px -4px rgb(60 48 50 / 8%), 0 4px 12px -2px rgb(60 48 50 / 4%);
   position: relative;
   min-height: 100vh;
@@ -88,6 +89,20 @@
 
 .site :where(button) {
   color: inherit;
+}
+
+.site :global(.material-symbols-outlined) {
+  display: inline-block;
+  font-family: "Material Symbols Outlined";
+  font-size: 1.25rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
 }
 
 .site :focus-visible {

@@ -193,6 +193,12 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Older website drafts and publications retain independent artwork. Retired upload references are skipped so stories, events, themes, and RSVPs still work. Existing database records and stored objects were left in place.
 - Verified retired routes return 404 and legacy drafts, publishing, theme switching, and mobile RSVPs work in Chromium with isolated Atlas records. Lint, typecheck, all 28 tests, and the production build passed.
 
+### 25. Stitch wedding website design
+
+- The Builder preview, published wedding website, and personalized invitation now share the illustrated Stitch layout across all four themes.
+- Couple cards use monograms and saved names. Saved artwork, story, ceremony details, directions, and playlists use the existing wedding content. RSVP remains available only through the personalized invitation.
+- Chromium verified desktop and mobile layouts, all four themes, draft and published content parity, and RSVP persistence using isolated QA data. Lint, typecheck, all 28 tests, and the production build passed.
+
 ### 26. Google OAuth account linking
 
 - Existing accounts with third-party email addresses require their Make My Marriage password before linking a new Google identity. The short-lived confirmation is scoped to the matching account and retains the workspace invitation return path.

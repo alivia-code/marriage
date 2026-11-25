@@ -152,8 +152,9 @@ export function InvitationTrigger({ children, className }: { children: ReactNode
 
 const sectionLinks = [
   { href: "#story", label: "Our Story" },
-  { href: "#itinerary", label: "Ceremonial Itinerary" },
-  { href: "#rsvp", label: "Solemn RSVP" },
+  { href: "#the-couple", label: "The Couple" },
+  { href: "#itinerary", label: "Celebrations" },
+  { href: "#sangeet", label: "Sangeet Music" },
 ];
 
 export function SiteHeader({ content }: { content: WebsiteContent }) {
@@ -229,9 +230,7 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
         <nav className={styles.drawerLinks} aria-label="Wedding sections">
           {[
             { href: "#hero", label: "The Beginning" },
-            { href: "#story", label: "Our Journey" },
-            { href: "#itinerary", label: "Ceremonial Itinerary" },
-            { href: "#sangeet", label: "Sangeet Jukebox" },
+            ...sectionLinks,
             { href: "#venue", label: content.venue || "Wedding venue" },
             { href: "#rsvp", label: "Solemn RSVP" },
             { href: "#wedding-themes", label: "Visual Themes" },
