@@ -1,8 +1,6 @@
 "use client";
 
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  console.error("Application render error", error);
-
+export default function GlobalError({ reset }: { reset: () => void }) {
   return (
     <html lang="en">
       <body>

@@ -5,6 +5,8 @@ const accountSchema = new Schema({
   phoneNumber: { type: String, unique: true, sparse: true, trim: true },
   email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
   emailVerifiedFor: { type: String, select: false },
+  passwordEmailVerifiedFor: { type: String, select: false },
+  authVersion: { type: Number },
   googleSubject: { type: String, unique: true, sparse: true, select: false },
   passwordHash: { type: String, select: false },
   recoveryCodeHash: { type: String, select: false },

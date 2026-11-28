@@ -239,6 +239,46 @@ This file is the running progress log for Make My Marriage. Add a concise entry 
 - Regression tests cover issuance, password confirmation, concurrent resets, session revocation, and per-phone throttling across IP addresses. No SMS provider or new deployment configuration is required.
 - Verified mobile signup and reset, desktop code replacement, and old session revocation in Chromium against Atlas with one isolated QA account. Lint, typecheck, all 55 tests, and the production build passed.
 
+### 32. Wedding onboarding personalization
+
+- Wedding Details leads to an optional personalization step and a completion screen with private preview and dashboard links. Admins can resume setup or edit personalization from Wedding Details.
+- The draft stores one couple photo and one portrait per partner, plus optional story and profile text. Photos are size-limited and re-encoded before storage. Publishing snapshots the draft for all four themes and preserves the existing invitation access rules.
+- No storage service configuration is required. Older weddings retain their content and can add personalization through Wedding Details.
+- Chromium with isolated Atlas weddings verified mobile and desktop setup, all three photo slots, refresh recovery, skipping, editing, all four themes, and draft/published separation. Lint, typecheck, 59 tests, and the production build passed.
+
+### 33. Website Builder and guest website polish
+
+- The Builder organizes cover, theme, story, couple profiles, and guest details into four sections. Admins can manage all three draft photos, save and preview edits, and publish through a single set of actions.
+- The guest website restores Stitch’s event card grid, improves portrait and story readability, and preserves the full cover image inside the frame. Draft preview opens directly to the website, while guest invitation covers retain the unseal interaction.
+- The dashboard uses locally served icons, keeps mobile actions on one row, and makes the active Events & Calendar link visible. Existing invitation and publication permissions apply.
+- Chromium verified the Builder and draft/published layouts at desktop, tablet and mobile widths, all four themes, upload and editing persistence, and guest RSVP and song voting. Lint, typecheck, 61 tests, and the production build passed.
+
+### 34. Invitation access and wedding details
+
+- Admin-created guest invitations are ready to share with secure links and bound email recipients. Manager submissions still require review, and changed addresses require fresh approval before email delivery.
+- New guest records and contact edits require an email and international mobile number. Wedding setup requires a date, city and main venue. Each ceremony has its own date, time and venue.
+- Guests see the published theme and the events on their valid invitation. The public page and API carry no event itinerary. Private Admin preview shows the full draft schedule.
+- Meet the Couple uses square portraits and preserves valid text from older partial personalization records.
+- Chromium verified role-based invitation creation, both contact fields, legacy guest edits, event restrictions in pages and APIs, RSVP, voting, revocation, and all four themes at desktop and mobile sizes. Private previews opened without hydration errors. Email delivery used a local stub. Lint, typecheck, 63 tests, and the production build passed.
+
+### 35. Shared couple photo and reminder pause
+
+- Wedding Details supports an optional couple photo during setup and editing. Wedding Overview and the website draft use the same saved photo. Published photos update only on publish.
+- Tasks & Checklist hides the reminder preference, and the scheduled sender is paused in this version. Existing task data and reminder preferences are preserved.
+- Chromium verified photo upload, replacement, removal, refresh, Overview fallback, publication separation, and task completion. The reminder regression checks that authorized cron calls perform no wedding queries.
+
+### 36. Production security hardening
+
+- Google sign-in requires mailbox verification and password confirmation before linking an existing password account. Email recovery retires old passwords and sessions and removes legacy Google links when ownership evidence is missing. Workspace invitation responses require a verified address.
+- Signup, login, and password recovery use independent account and IP limits. Unexpected API logs omit raw errors, and health checks ping MongoDB on every request.
+- Regression tests cover account collisions, stale sessions, throttling, log redaction, and lost database connectivity. Production backups, OAuth, and Resend settings still need verification in their provider consoles.
+
+### 37. Make My Marriage V1 release
+
+- Includes wedding personalization and shared couple photos, Website Builder and guest UI refinements, invitation and guest validation updates, the task reminder pause, and production security fixes.
+- Reuses passing desktop and mobile Chromium QA, 74 tests, lint, typecheck, and the production build. Two local production-mode health checks against Atlas returned HTTP 200 and the reminder endpoint confirmed the pause.
+- After release, verify the deployed revision and live health, exercise Google OAuth and Resend with a test mailbox, test an Atlas backup restore, and confirm hosted logs redact invitation and reset tokens.
+
 ## Upcoming Milestones
 
 Add new major features here as they are completed, then move each completed item into `Completed Milestones` with its commit, scope, validation, and follow-up notes.

@@ -11,6 +11,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { token } = await params;
     const account = await getAuthenticatedAccount(request);
     if (!account.email) throw new ApiError({ code: "EMAIL_REQUIRED", message: "Sign in with the email address that received this invitation.", status: 403 });
+    if (account.emailVerifiedFor !== account.email) throw new ApiError({ code: "EMAIL_NOT_VERIFIED", message: "Verify your email using a password reset link before responding to the invitation.", status: 403 });
     if (!account.phoneNumber) throw new ApiError({ code: "PROFILE_INCOMPLETE", message: "Add a mobile number to your account before accepting.", status: 409 });
     await enforceAuthRateLimit(request, "admin-invite", "accept:" + account._id, 5);
     const data = await acceptMemberInvitation(token, account.email, account._id);

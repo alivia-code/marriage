@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
     }
     const response = redirectAndClearOAuth(new URL(returnTo || "/dashboard", baseUrl));
     response.cookies.set(googleLinkCookie, "", { ...googleLinkCookieOptions, maxAge: 0 });
-    await createSession(result.accountId, response);
+    await createSession(result.accountId, result.authVersion, response);
     return response;
   } catch {
     return fail("Google sign-in could not be completed. Please try again.");

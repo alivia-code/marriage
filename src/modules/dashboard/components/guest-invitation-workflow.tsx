@@ -11,7 +11,7 @@ type Invitation = { _id: string; recipientType: RecipientSelection["type"]; reci
 type Action = "approve" | "share-link" | "send" | "reject" | "revoke";
 type ApprovalReview = { review: string; recipients: { name: string; email: string }[]; replacesLink: boolean };
 const statusLabels: Record<InvitationStatus, string> = {
-  PENDING_APPROVAL: "Awaiting Admin approval", APPROVED: "Approved", SENT: "Email accepted for delivery",
+  PENDING_APPROVAL: "Awaiting Admin approval", APPROVED: "Ready to share", SENT: "Email accepted for delivery",
   REJECTED: "Rejected", REVOKED: "Revoked", EXPIRED: "Expired",
 };
 const confirmations: Partial<Record<Action, string>> = {
@@ -28,6 +28,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
   const [invitations, setInvitations] = useState<Invitation[] | null>(null);
   const [links, setLinks] = useState<Record<string, string>>({});
   const [reusingLink, setReusingLink] = useState("");
+  const [newLinkInvitation, setNewLinkInvitation] = useState("");
   const [approval, setApproval] = useState<(ApprovalReview & { invitationId: string }) | null>(null);
   const [eligible, setEligible] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -53,6 +54,11 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
     } catch (cause) { setListError(cause instanceof Error ? cause.message : "Could not load invitations."); }
   }, [url]);
   useEffect(() => { void loadInvitations(); }, [loadInvitations]);
+  useEffect(() => {
+    if (!newLinkInvitation || !invitations?.some(({ _id }) => _id === newLinkInvitation)) return;
+    document.getElementById(`share-invitation-${newLinkInvitation}`)?.focus();
+    setNewLinkInvitation("");
+  }, [newLinkInvitation, invitations]);
 
   useEffect(() => {
     setEligible(null);
@@ -80,9 +86,15 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
     setError("");
     setMessage("");
     try {
-      await workspaceApi(url, { method: "POST", body: JSON.stringify({ recipientType: type, recipientId: id, eventIds: selectedEligible }) });
+      const { invitationId, shareUrl } = await workspaceApi<{ invitationId: string; shareUrl?: string }>(url, {
+        method: "POST", body: JSON.stringify({ recipientType: type, recipientId: id, eventIds: selectedEligible }),
+      });
       setSelected([]);
-      setMessage("Invitation prepared and awaiting Admin approval.");
+      if (shareUrl) {
+        setLinks((current) => ({ ...current, [invitationId]: shareUrl }));
+        setNewLinkInvitation(invitationId);
+      }
+      setMessage(shareUrl ? "Invitation ready. Send it by email, share on WhatsApp, or copy the secure link." : "Invitation prepared and awaiting Admin approval.");
       await loadInvitations();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not prepare the invitation."); }
     finally { setSaving(false); }
@@ -175,7 +187,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
 
   return <section id="invitations" className={`${styles.panel} ${styles.guestFlow}`} aria-labelledby="guest-invitations-title">
     <h2 id="guest-invitations-title">Send Invitations</h2>
-    <p>Prepare an invitation using saved event selections. After approval, an Admin can send it by email, share it on WhatsApp, or copy the link.</p>
+    <p>{canApprove ? "Create a secure invitation for the selected guests and events, then choose how to share it." : "Choose the guests and events, then send the invitation to an Admin for approval."}</p>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {message && <p className={styles.success} role="status">{message}</p>}
     <form className={styles.editorForm} onSubmit={(event) => void prepare(event)}>
@@ -197,7 +209,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
               setSelected((current) => checked ? [...current, eventId] : current.filter((entry) => entry !== eventId));
             }} />
           </>)}
-      <div className={styles.actions}><button className={styles.primary} disabled={saving || !published || !validRecipient || !selectedEligible.length} type="submit">Prepare for Admin approval</button></div>
+      <div className={styles.actions}><button className={styles.primary} disabled={saving || !published || !validRecipient || !selectedEligible.length} type="submit">{canApprove ? "Create invitation" : "Prepare for Admin approval"}</button></div>
     </form>
 
     <hr className={styles.divider} />
@@ -229,7 +241,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
             <button className={styles.secondary} disabled={saving} type="button" onClick={() => void manage(invitation, "reject")}>Reject</button>
           </div>}
           {canApprove && active && <div className={styles.actions}>
-            <button className={styles.secondary} disabled={saving} type="button" onClick={() => void reviewAddresses(invitation)}>Review email recipients</button>
+            <button className={styles.secondary} disabled={saving} type="button" onClick={() => void reviewAddresses(invitation)}>Review changed email addresses</button>
             {!link && <button className={styles.secondary} disabled={saving} type="button" onClick={() => setReusingLink(invitation._id)}>Use existing link</button>}
             {!link && invitation.status === "APPROVED" && <button className={styles.secondary} disabled={saving} type="button" onClick={() => void manage(invitation, "share-link")}>Replace link</button>}
             <button className={styles.danger} disabled={saving} type="button" onClick={() => void manage(invitation, "revoke")}>Revoke</button>
@@ -256,7 +268,7 @@ export function GuestInvitationWorkflow({ weddingId, guests, families, events, s
             </div>
           </div>}
           {canApprove && link && <div className={styles.editorForm + " " + styles.guestInvitationLink}>
-            <label>Secure invitation link<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label>
+            <label>Secure invitation link<input id={`share-invitation-${invitation._id}`} readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label>
             <div className={styles.actions}>
               <button className={styles.primary} disabled={saving} type="button" onClick={() => void manage(invitation, "send")}>Send Email</button>
               <button className={styles.secondary} type="button" onClick={() => void copyLink(link)}>Copy Link</button>

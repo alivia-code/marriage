@@ -3,7 +3,7 @@
   --ornament-blush: color-mix(in srgb, var(--accent-gold) 50%, var(--bg-card));
   --ornament-rose: color-mix(in srgb, var(--secondary) 40%, var(--bg-card));
   --soft-line: color-mix(in srgb, var(--border-subtle) 65%, transparent);
-  --section-padding: clamp(3rem, 7vw, 6rem);
+  --section-padding: clamp(2.75rem, 6vw, 5.25rem);
   line-height: 1.65;
 }
 
@@ -48,6 +48,8 @@
 }
 
 .hero h1 em { color: var(--ornament-ink); font-weight: 400; }
+.heroFlourish { display: flex; max-width: 8rem; align-items: center; gap: .5rem; margin: 1.15rem auto 0; color: var(--ornament-ink); }
+.heroFlourish::before, .heroFlourish::after { flex: 1; height: 1px; background: var(--ornament-blush); content: ""; }
 
 .ornamentLabel,
 .pill {
@@ -95,7 +97,7 @@
 .eventTime :global(.material-symbols-outlined) { flex: none; font-size: 1rem; }
 
 .heroCopy { max-width: 43rem; margin: 1.15rem auto 0; color: var(--text-muted); }
-.heroFigure { max-width: 56rem; margin: 1.75rem auto 1.5rem; }
+.heroFigure { max-width: 56rem; margin: 1.35rem auto 1.3rem; }
 
 .frame {
   position: relative;
@@ -130,6 +132,8 @@
 .heroImage img,
 .chapterImage img { object-fit: cover; }
 .heroImage img { object-position: center top; }
+.heroImage[data-uploaded="true"] { background: var(--bg-accent); }
+.heroImage[data-uploaded="true"] img { object-fit: contain; object-position: center; }
 
 .heroFigure figcaption,
 .turntable figcaption {
@@ -183,19 +187,25 @@
 .chapterImage { width: 100%; aspect-ratio: 1; }
 .pill { max-width: 100%; padding: .35rem .85rem; }
 .chapterNote { color: var(--ornament-ink); font-style: italic; }
+.loveStory { max-width: 48rem; margin: 0 auto 1.5rem; padding: clamp(1.1rem, 4vw, 2rem) clamp(1rem, 5vw, 3rem); border-block-start: 2px solid var(--ornament-blush); background: linear-gradient(var(--bg-card), color-mix(in srgb, var(--bg-card) 75%, var(--bg-page))); }
+.personalMessage { width: min(100%, 56ch); color: var(--text-muted); text-align: start; white-space: pre-wrap; }
+.profileMessage { width: 100%; margin: .15rem 0 0; padding-top: .85rem; border-top: 1px solid var(--soft-line); color: var(--text-muted); font-style: italic; white-space: pre-wrap; }
+.occupation { color: var(--text-muted); font-weight: 700; }
 
 .coupleCard {
   gap: .85rem;
   background: radial-gradient(ellipse at top, color-mix(in srgb, var(--ornament-blush) 38%, transparent), transparent 75%), var(--storybook-tint);
 }
 .coupleCard p { margin: 0; }
+.profileIdentity { display: grid; justify-items: center; align-content: start; gap: .4rem; text-align: center; }
+.profileIdentity h3 { max-width: 100%; }
 
 .portrait {
   display: grid;
-  width: min(100%, 12.5rem);
+  width: min(100%, 13rem);
   aspect-ratio: 1;
-  padding: .5rem;
-  border-radius: 50%;
+  padding: .38rem;
+  border-radius: .8rem;
   background: linear-gradient(135deg, var(--ornament-rose), var(--bg-card), var(--ornament-blush));
   box-shadow: var(--shadow-soft);
 }
@@ -206,37 +216,30 @@
   align-content: center;
   gap: .35rem;
   border: 2px solid var(--bg-card);
-  border-radius: 50%;
+  border-radius: .5rem;
   background: var(--bg-accent);
   color: var(--primary);
   font: 600 clamp(2.25rem, 7vw, 3.25rem)/1.1 var(--font-heading);
   text-transform: uppercase;
 }
 
-.events { display: grid; gap: 1rem; }
-.event { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); }
+.portrait > .portraitPhoto { position: relative; overflow: hidden; }
+.portraitPhoto img { object-fit: cover; object-position: center 38%; }
 
-.eventDate {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: .5rem;
-  padding: .8rem;
-  border-inline-end: 1px solid var(--soft-line);
-  background: var(--bg-accent);
-  border-radius: var(--radius) 0 0 var(--radius);
-  text-align: center;
-}
+.events { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 1.5rem); }
+.event { display: flex; flex-direction: column; gap: .85rem; padding: clamp(1rem, 3.5vw, 1.65rem); }
+.eventHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
+.eventHeader time { padding: .35rem .7rem; border-radius: 999px; background: var(--bg-accent); color: var(--primary); font-size: .78rem; font-weight: 700; }
+.eventHeader .ornamentLabel { margin: 0; }
+.eventIdentity { display: flex; align-items: center; gap: .65rem; margin-bottom: .75rem; }
+.eventMotif { display: grid; place-items: center; flex: none; width: 3rem; aspect-ratio: 1; border: 1px solid var(--soft-line); border-radius: 50%; background: var(--bg-accent); }
+.eventMotif svg { width: 1.9rem; }
 
-.eventDate svg { width: 3rem; }
-.eventDate time { font-size: .78rem; font-weight: 700; text-transform: uppercase; }
-
-.eventContent { padding: clamp(1rem, 3.5vw, 1.75rem); }
+.eventContent { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: stretch; }
 .eventContent > p { margin-block: .5rem; }
-.eventContent .ornamentLabel { margin-top: 0; }
-.eventContent .actions { margin-top: 1rem; }
-.eventContent .watchLive { min-height: 2.75rem; }
-.eventTime { display: flex; align-items: center; gap: .35rem; color: var(--text-muted); }
+.eventContent .actions { margin-top: auto; padding-top: .85rem; border-top: 1px solid var(--soft-line); }
+.eventContent .actions > a { min-height: 2.75rem; }
+.eventContent .eventTime { display: flex; align-items: center; gap: .35rem; padding: .55rem .7rem; margin: 0 0 .5rem; border-radius: var(--radius); color: var(--text-muted); background: var(--bg-accent); }
 
 .music {
   display: grid;
@@ -277,6 +280,7 @@
 .empty { color: var(--text-muted); }
 
 @media (max-width: 42rem) {
+  .events,
   .coupleCards,
   .music { grid-template-columns: minmax(0, 1fr); }
   .heroImage { aspect-ratio: 4 / 3; }
@@ -288,14 +292,5 @@
 }
 
 @media (max-width: 30rem) {
-  .event { grid-template-columns: minmax(0, 1fr); }
-  .eventDate {
-    justify-content: start;
-    grid-auto-flow: column;
-    align-items: center;
-    border-inline-end: 0;
-    border-block-end: 1px solid var(--soft-line);
-    border-radius: var(--radius) var(--radius) 0 0;
-  }
-  .eventDate svg { width: 2rem; }
+  .hero .actions { display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 22rem); margin-inline: auto; }
 }

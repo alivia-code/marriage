@@ -9,6 +9,7 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { requireWeddingAdmin } from "@/modules/website/services/website-access";
 import { websiteContentSchema } from "@/modules/website/website-content";
+import { readPersonalization } from "@/modules/website/personalization";
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
 
@@ -30,13 +31,16 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
         const content = websiteContentSchema.parse({ ...draft.content, events: eventRecords.map((event) => event.draftData) });
         const latest = await WebsitePublicationModel.findOne({ weddingId }).sort({ version: -1 }).session(mongoSession).lean();
         publishedVersion = (latest?.version ?? 0) + 1;
-        await WebsitePublicationModel.updateMany({ weddingId, isCurrent: true }, { $set: { isCurrent: false } }, { session: mongoSession });
+        await WebsitePublicationModel.updateMany({ weddingId, isCurrent: true }, {
+          $set: { isCurrent: false }, $unset: { "personalization.photos": "" },
+        }, { session: mongoSession });
         await WebsitePublicationModel.create([{
           weddingId,
           version: publishedVersion,
           schemaVersion: draft.schemaVersion,
           templateId: draft.templateId,
           publishedContent: content,
+          ...(draft.personalization ? { personalization: readPersonalization(draft.personalization) } : {}),
           publishedBy: account._id,
           publishedAt: new Date(),
           isCurrent: true,

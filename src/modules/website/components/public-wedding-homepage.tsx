@@ -13,6 +13,7 @@ import book from "../styles/storybook.module.css";
 import type { WebsiteContent, WebsiteTemplateId, WeddingEvent } from "../website-content";
 import { GuestRsvpForm } from "@/modules/invitations/components/guest-rsvp-form";
 import { GuestMusicWidget } from "@/modules/invitations/components/guest-music-widget";
+import { photoUrl, type WeddingPersonalization } from "../personalization";
 
 type GuestInvitationView = { token: string; guests: { id: string; fullName: string; allowedHeadcount: number }[]; events: WeddingEvent[] };
 
@@ -33,24 +34,34 @@ function ceremonyIllustration(event: WeddingEvent) {
   return WeddingMotif;
 }
 
-function CoupleCard({ name, role }: { name: string; role: string }) {
+function CoupleCard({ name, role, photo, occupation, message }: { name: string; role: string; photo?: string; occupation?: string; message?: string }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => [...part][0]).join("");
   return <article className={book.coupleCard}>
     <div className={book.portrait} aria-hidden="true">
-      <div><SeedMotif /><span>{initials}</span><SeedMotif /></div>
+      {photo ? <div className={book.portraitPhoto}><Image alt="" src={photoUrl(photo)} fill unoptimized /></div>
+        : <div><SeedMotif /><span>{initials}</span><SeedMotif /></div>}
     </div>
-    <h3>{name}</h3>
-    <p className={book.pill}>{role}</p>
+    <div className={book.profileIdentity}>
+      <p className={book.pill}>{role}</p>
+      <h3>{name}</h3>
+      {occupation && <p className={book.occupation}>{occupation}</p>}
+    </div>
+    {message && <blockquote className={book.profileMessage}>{message}</blockquote>}
   </article>;
 }
 
-export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation, preview }: {
+export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE", invitation, preview, personalization }: {
   wedding: WebsiteContent;
   templateId?: WebsiteTemplateId;
   invitation?: GuestInvitationView;
   preview?: boolean;
+  personalization?: WeddingPersonalization;
 }) {
   const [heroArtwork, musicArtwork, stationeryArtwork] = wedding.artwork;
+  const details = personalization?.fields;
+  const photos = personalization?.photos;
+  const hasLoveStory = Boolean(details?.storyTitle || details?.storyDescription);
+  const calendarGeneratedAt = new Date().toISOString();
   const venueLabel = [...new Set([wedding.venue, wedding.location].filter(Boolean))].join(" · ");
   const mapQuery = [wedding.venueAddress, wedding.venue, wedding.location].filter(Boolean).join(", ");
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
@@ -58,7 +69,7 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
   return (
     <WeddingSiteShell content={wedding} initialTheme={themes[templateId]} preview={preview}>
       <a className={styles.skipLink} href="#main-content">Skip to content</a>
-      <SiteHeader content={wedding} />
+      <SiteHeader content={wedding} preview={preview} />
       <main className={book.main} id="main-content" tabIndex={-1}>
         <section className={book.hero} id="hero" aria-labelledby="hero-title" tabIndex={-1}>
           <div className={book.heroInner}>
@@ -68,15 +79,16 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
               {wedding.dateLabel && <span><span className="material-symbols-outlined" aria-hidden="true">calendar_today</span>{wedding.dateLabel}</span>}
               {venueLabel && <span>{venueLabel}</span>}
             </div>}
+            <div className={book.heroFlourish} aria-hidden="true"><SeedMotif /></div>
             {wedding.invitation.copy && <p className={book.heroCopy}>{wedding.invitation.copy}</p>}
             <figure className={book.heroFigure}>
               <div className={book.frame}>
-                <div className={book.heroImage}>
-                  <Image alt={heroArtwork?.alt ?? ""} fill priority sizes="(max-width: 56rem) 94vw, 56rem" src={heroArtwork?.src ?? "/wedding-storybook/mandap.jpg"} unoptimized={Boolean(heroArtwork)} />
+                <div className={book.heroImage} data-uploaded={Boolean(photos?.couple)}>
+                  <Image alt={photos?.couple ? `Wedding portrait of ${wedding.couple}` : heroArtwork?.alt ?? ""} fill priority={!photos?.couple} sizes="(max-width: 56rem) 94vw, 56rem" src={photos?.couple ? photoUrl(photos.couple) : heroArtwork?.src ?? "/wedding-storybook/mandap.jpg"} unoptimized={Boolean(photos?.couple || heroArtwork)} />
                 </div>
               </div>
-              {(heroArtwork?.title || wedding.heroLine) && <figcaption>
-                {[heroArtwork?.title, wedding.heroLine !== heroArtwork?.title && wedding.heroLine].filter(Boolean).join(" · ")}
+              {((!photos?.couple && heroArtwork?.title) || wedding.heroLine) && <figcaption>
+                {[...new Set([!photos?.couple && heroArtwork?.title, wedding.heroLine].filter(Boolean))].join(" · ")}
               </figcaption>}
             </figure>
             <div className={book.actions}>
@@ -92,6 +104,11 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
               <p className={book.ornamentLabel}><SeedMotif /> Our Story <SeedMotif /></p>
               <h2 id="story-title">How We Fell in Love</h2>
             </div>
+            {hasLoveStory && <article className={`${book.chapter} ${book.loveStory}`}>
+              <SeedMotif />
+              <h3>{details?.storyTitle || "Our Love Story"}</h3>
+              {details?.storyDescription && <p className={book.personalMessage}>{details.storyDescription}</p>}
+            </article>}
             {wedding.story.length ? <div className={book.chapters}>
               {wedding.story.map((chapter, index) => {
                 const artwork = wedding.artwork.find((photo) => photo.src === chapter.photoSrc);
@@ -105,19 +122,19 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
                   {chapter.note && <p className={book.chapterNote}>{chapter.note}</p>}
                 </article>;
               })}
-            </div> : <p className={book.empty}>The couple’s story will be shared here soon.</p>}
+            </div> : !hasLoveStory && <p className={book.empty}>The couple’s story will be shared here soon.</p>}
           </div>
         </section>
 
         <section className={book.section} id="the-couple" aria-labelledby="couple-title" tabIndex={-1}>
           <div className={book.wrap}>
             <div className={book.sectionHeading}>
-              <p className={book.ornamentLabel}>Kindred Spirits</p>
+              <p className={book.ornamentLabel}><SeedMotif /> Kindred Spirits <SeedMotif /></p>
               <h2 id="couple-title">Meet the Couple</h2>
             </div>
             <div className={book.coupleCards}>
-              <CoupleCard name={wedding.groom} role="The Groom" />
-              <CoupleCard name={wedding.bride} role="The Bride" />
+              <CoupleCard name={wedding.groom} role="The Groom" photo={photos?.groom} occupation={details?.groomOccupation} message={details?.groomMessage} />
+              <CoupleCard name={wedding.bride} role="The Bride" photo={photos?.bride} occupation={details?.brideOccupation} message={details?.brideMessage} />
             </div>
           </div>
         </section>
@@ -132,28 +149,27 @@ export function PublicWeddingHomepage({ wedding, templateId = "EDITORIAL_ROMANCE
               {wedding.events.map((event) => {
                 const Illustration = ceremonyIllustration(event);
                 return <article className={book.event} id={`event-${event.id}`} key={event.id} tabIndex={-1}>
-                  <div className={book.eventDate}>
-                    <Illustration />
+                  <div className={book.eventHeader}>
                     <time dateTime={event.date}>{dateFormat.format(new Date(`${event.date}T12:00:00Z`))}</time>
+                    {event.ceremony && <p className={book.ornamentLabel}>{event.ceremony}</p>}
                   </div>
                   <div className={book.eventContent}>
-                    {event.ceremony && <p className={book.ornamentLabel}>{event.ceremony}</p>}
-                    <h3>{event.title}</h3>
+                    <div className={book.eventIdentity}><span className={book.eventMotif}><Illustration /></span><h3>{event.title}</h3></div>
                     <p className={book.eventTime}><span className="material-symbols-outlined" aria-hidden="true">schedule</span>{formatEventTimes(event)} IST</p>
                     <EventDetails event={event} />
                     {event.description && <p>{event.description}</p>}
                     <div className={book.actions}>
-                      {event.youtubeLivestreamUrl && <a className={`${styles.eventSecondaryButton} ${book.watchLive}`} href={event.youtubeLivestreamUrl} target="_blank" rel="noopener noreferrer">
+                      {event.youtubeLivestreamUrl && <a className={styles.eventSecondaryButton} href={event.youtubeLivestreamUrl} target="_blank" rel="noopener noreferrer">
                         <span className="material-symbols-outlined" aria-hidden="true">play_circle</span> Watch Live
                         <span className={styles.srOnly}> for {event.title} on YouTube (opens in a new tab)</span>
                       </a>}
                       {invitation?.events.some((assigned) => assigned.id === event.id) && <a className={styles.eventPrimaryButton} href="#rsvp">RSVP <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>}
-                      <AddToCalendarLink event={event} couple={wedding.couple} />
+                      <AddToCalendarLink event={event} couple={wedding.couple} generatedAt={calendarGeneratedAt} />
                     </div>
                   </div>
                 </article>;
               })}
-            </div> : <p className={book.empty}>Event details will be added here when they are ready to share.</p>}
+            </div> : <p className={book.empty}>{preview || invitation ? "Event details will be added here when they are ready to share." : "Open your personal invitation to see your celebration schedule."}</p>}
           </div>
         </section>
 

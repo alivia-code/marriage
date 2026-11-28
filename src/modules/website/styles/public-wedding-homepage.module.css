@@ -92,17 +92,7 @@
 }
 
 .site :global(.material-symbols-outlined) {
-  display: inline-block;
-  font-family: "Material Symbols Outlined";
   font-size: 1.25rem;
-  font-style: normal;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: nowrap;
-  font-feature-settings: "liga";
-  -webkit-font-smoothing: antialiased;
 }
 
 .site :focus-visible {
@@ -1596,7 +1586,12 @@
   color: #fff;
 }
 
-.previewNotice { margin: 0; padding: 0 1rem 1rem; text-align: center; color: var(--text-muted); font-size: .8125rem; }
+.previewNotice { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem 1rem; position: fixed; z-index: 35; inset: auto 1rem 1rem auto; max-width: calc(100% - 2rem); padding: .4rem .8rem; border: 1px solid var(--border-subtle); border-radius: var(--radius); color: var(--text-muted); background: var(--bg-card); font-size: .8125rem; box-shadow: var(--shadow-soft); }
+.previewNotice a { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--primary); font-weight: 700; text-decoration: underline; }
+@media (max-width: 600px) {
+  .site[data-preview="true"] { padding-bottom: 4rem; }
+  .previewNotice { inset: auto .5rem .5rem; max-width: none; padding: .15rem .55rem; }
+}
 
 .invitationCover {
   display: grid;

@@ -11,6 +11,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { token } = await params;
     const account = await getAuthenticatedAccount(request);
     if (!account.email) throw new ApiError({ code: "EMAIL_REQUIRED", message: "Sign in with the email address that received this invitation.", status: 403 });
+    if (account.emailVerifiedFor !== account.email) throw new ApiError({ code: "EMAIL_NOT_VERIFIED", message: "Verify your email using a password reset link before responding to the invitation.", status: 403 });
     await enforceAuthRateLimit(request, "admin-invite", "decline:" + account._id, 5);
     await declineMemberInvitation(token, account.email, account._id);
     return NextResponse.json({ success: true, message: "Invitation declined.", data: { status: "DECLINED" } });

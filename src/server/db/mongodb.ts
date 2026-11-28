@@ -65,8 +65,9 @@ export async function getMongoHealth(): Promise<MongoHealth> {
   }
 
   try {
-    await connectToDatabase();
-    return { status: "connected" };
+    const mongo = await connectToDatabase();
+    const result = await mongo.connection.db?.command({ ping: 1 }, { timeoutMS: 5_000 });
+    return { status: result?.ok === 1 ? "connected" : "unavailable" };
   } catch {
     return { status: "unavailable" };
   }

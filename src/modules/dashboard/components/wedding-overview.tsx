@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { workspaceApi, type WeddingSummary, type WorkspaceAccount } from "../workspace-api";
+import { photoUrl } from "@/modules/website/personalization";
+import { readCouplePhoto, workspaceApi, type WeddingSummary, type WorkspaceAccount } from "../workspace-api";
 import { SetupIcon, WeddingSetupFrame } from "./wedding-setup-frame";
 import styles from "../styles/wedding-setup.module.css";
 
@@ -45,6 +46,8 @@ export function WeddingOverview() {
   const [account, setAccount] = useState<WorkspaceAccount | null>(null);
   const [wedding, setWedding] = useState<WeddingSummary | null>(null);
   const [error, setError] = useState("");
+  const [couplePhoto, setCouplePhoto] = useState<{ weddingId: string; photo: string | null }>();
+  const weddingId = wedding?.id;
 
   const load = useCallback(async () => {
     setError("");
@@ -65,6 +68,15 @@ export function WeddingOverview() {
   }, [router]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!weddingId) return;
+    const controller = new AbortController();
+    readCouplePhoto(weddingId, controller.signal).then(
+      ({ photo }) => { if (!controller.signal.aborted) setCouplePhoto({ weddingId, photo }); },
+      () => { if (!controller.signal.aborted) setCouplePhoto({ weddingId, photo: null }); },
+    );
+    return () => controller.abort();
+  }, [weddingId]);
 
   if (!wedding) return <WeddingSetupFrame name={account?.fullName}>
     <main className={styles.overviewMain}>
@@ -80,6 +92,7 @@ export function WeddingOverview() {
   const isAdmin = wedding.role === "ADMIN";
   const preview = isAdmin ? `/dashboard/website/preview/${wedding.id}` : null;
   const publicWebsite = wedding.websiteVisibility === "PUBLIC" ? `/w/${wedding.slug}` : null;
+  const photo = couplePhoto?.weddingId === wedding.id ? couplePhoto.photo : undefined;
 
   return <WeddingSetupFrame name={account?.fullName}>
     <main className={styles.overviewMain}>
@@ -88,7 +101,11 @@ export function WeddingOverview() {
         <h1 id="wedding-overview-title">{wedding.weddingTitle}</h1>
         <p className={styles.subtitle}>Your wedding workspace is ready.</p>
         <div className={styles.overviewPhoto}>
-          <Image src="/wedding-setup/couple.jpg" alt="" fill sizes="(max-width: 550px) 85vw, 448px" />
+          {photo ? <Image src={photoUrl(photo)} alt="Your couple photo" fill unoptimized /> :
+            <div className={styles.overviewPhotoFallback}>
+              <SetupIcon name="favorite" />
+              <span>{photo === undefined ? "Loading couple photo…" : "No couple photo yet"}</span>
+            </div>}
         </div>
         <div className={styles.weddingFacts}>
           <div><SetupIcon name="calendar_today" />{wedding.weddingDate ? <time dateTime={wedding.weddingDate}>{dateFormat.format(new Date(`${wedding.weddingDate}T00:00:00Z`))}</time> : <span>Date to be set</span>}</div>

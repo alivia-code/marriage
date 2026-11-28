@@ -120,7 +120,8 @@ test("parallel resets consume the recovery code once, issue a replacement and re
     assert.equal(options.session, transaction);
     storedPasswordHash = update.$set.passwordHash;
     currentHash = update.$set.recoveryCodeHash;
-    return record({ _id: id });
+    assert.deepEqual(update.$inc, { authVersion: 1 });
+    return record({ _id: id, authVersion: 1 });
   });
   const revoke = t.mock.method(SessionModel, "deleteMany", async () => ({}));
   const revokeEmail = t.mock.method(PasswordResetTokenModel, "updateMany", async () => ({}));

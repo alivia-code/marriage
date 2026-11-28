@@ -3,6 +3,7 @@ import mongoose, { Types } from "mongoose";
 import { z } from "zod";
 import { weddingSideSchema } from "@/modules/guests/domain/wedding-side";
 import { allowedHeadcountSchema, defaultHeadcount } from "@/modules/guests/domain/headcount";
+import { guestContactSchema } from "@/modules/guests/domain/guest-contact";
 import { replaceEventAssignments } from "@/modules/guests/services/event-assignments";
 import { assertSameOrigin } from "@/server/auth/session";
 import { FamilyGroupModel } from "@/server/db/models/family-group";
@@ -13,13 +14,11 @@ import { readJson } from "@/server/http/read-json";
 import { requireWeddingPlanner } from "@/modules/website/services/website-access";
 
 type RouteProps = { params: Promise<{ weddingId: string }> };
-const guestSchema = z.object({
+const guestSchema = guestContactSchema.extend({
   side: weddingSideSchema.nullable().optional(),
   fullName: z.string().trim().min(1).max(120),
   allowedHeadcount: allowedHeadcountSchema.default(defaultHeadcount),
   eventIds: z.array(z.string().trim().min(1).max(64)).max(30).default([]),
-  phoneNumber: z.union([z.string().trim().regex(/^\+[1-9]\d{7,14}$/), z.literal("")]).optional(),
-  email: z.union([z.string().trim().email().max(254), z.literal("")]).optional(),
   familyGroupId: z.string().regex(/^[a-f\d]{24}$/i).optional().or(z.literal("")),
   notes: z.string().trim().max(1000).optional(),
 });
@@ -44,7 +43,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
       return NextResponse.json({ success: false, message: "Family group not found.", code: "FAMILY_NOT_FOUND" }, { status: 404 });
     }
     const values = { weddingId, side: input.side, fullName: input.fullName, allowedHeadcount: input.allowedHeadcount,
-      phoneNumber: input.phoneNumber || undefined, email: input.email || undefined, familyGroupId, notes: input.notes ?? "" };
+      phoneNumber: input.phoneNumber, email: input.email, familyGroupId, notes: input.notes ?? "" };
     let guest;
     if (input.eventIds.length) {
       const session = await mongoose.startSession();

@@ -46,7 +46,8 @@ export function errorResponse(error: unknown): Response {
     );
   }
 
-  console.error("Unhandled API error", error);
+  const type = error instanceof TypeError ? "TypeError" : error instanceof Error ? "Error" : "Unknown";
+  console.error("Unhandled API error", { type });
 
   return Response.json(
     {

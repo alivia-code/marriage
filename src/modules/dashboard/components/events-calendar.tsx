@@ -15,7 +15,7 @@ const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
 const sortEvents = (events: WeddingEvent[]) => [...events].sort((a, b) =>
   a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.title.localeCompare(b.title));
 const newEvent = (date: string, venue: string): WeddingEvent => ({
-  id: "", title: "", date, dateLabel: "", startTime: "12:00", endTime: "", venue,
+  id: "", title: "", date, dateLabel: "", startTime: "", endTime: "", venue,
   ceremony: "", address: "", description: "", attire: "", note: "", visibility: "PUBLIC",
 });
 const eventInputSchema = websiteEventSchema.omit({ id: true });
@@ -91,8 +91,8 @@ function EventEditor({ initial, onClose, onSave }: {
         <label>Start Time<input required type="time" value={values.startTime} onChange={(event) => change("startTime", event.target.value)} /></label>
         <label>End Time<input required={!changing || Boolean(initial.endTime)} type="time" value={values.endTime ?? ""} onChange={(event) => change("endTime", event.target.value)} /></label>
       </div>
-      <label>Venue Name<input required={!changing || Boolean(initial.venue)} maxLength={200} value={values.venue} onChange={(event) => change("venue", event.target.value)} /></label>
-      <label>Venue Address<input required={!changing || Boolean(initial.address)} maxLength={300} value={values.address} onChange={(event) => change("address", event.target.value)} /></label>
+      <label>Venue Name<input required maxLength={200} value={values.venue} onChange={(event) => change("venue", event.target.value)} /></label>
+      <label>Venue Address<input required maxLength={300} value={values.address} onChange={(event) => change("address", event.target.value)} /></label>
       <label>Dress Code (optional)<input maxLength={200} value={values.attire} onChange={(event) => change("attire", event.target.value)} /></label>
       <label>Additional Instructions (optional)<textarea rows={2} maxLength={300} value={values.note} onChange={(event) => change("note", event.target.value)} /></label>
       <label>Google Maps Link (optional)<input type="url" maxLength={2048} value={values.mapsUrl ?? ""} onChange={(event) => change("mapsUrl", event.target.value)} /></label>
@@ -105,11 +105,7 @@ function EventEditor({ initial, onClose, onSave }: {
           <label>Ceremony label<input maxLength={80} value={values.ceremony} onChange={(event) => change("ceremony", event.target.value)} /></label>
         </div>
         <label>Description (optional)<textarea rows={3} maxLength={1500} value={values.description} onChange={(event) => change("description", event.target.value)} /></label>
-        <div className={styles.formPair}>
-          <label>Website visibility<select value={values.visibility} onChange={(event) => change("visibility", event.target.value as WeddingEvent["visibility"])}>
-            <option value="PUBLIC">Show on public website</option><option value="PRIVATE">Invitation only</option>
-          </select></label>
-        </div>
+        <p>Guests see this event only if it is included on their personal invitation.</p>
       </details>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.dialogActions}>

@@ -4,7 +4,7 @@ import { Types, type ClientSession } from "mongoose";
 import { z } from "zod";
 import { env } from "@/config/env";
 import { loadGuestEmailApproval, withGuestDeliveryGuard } from "@/modules/invitations/services/guest-delivery";
-import { invitationTokenHash, issueInvitationToken } from "@/modules/invitations/services/guest-invitation";
+import { invitationExpiry, invitationTokenHash, issueInvitationToken } from "@/modules/invitations/services/guest-invitation";
 import { requireWeddingAdmin } from "@/modules/website/services/website-access";
 import { assertSameOrigin } from "@/server/auth/session";
 import { GuestInvitationModel } from "@/server/db/models/guest-invitation";
@@ -59,8 +59,7 @@ export async function POST(request: NextRequest, { params }: RouteProps) {
         }
         const events = await WeddingEventModel.find({ weddingId, eventKey: { $in: invitation.eventIds }, isPublished: true }).select("publishedData").session(session).lean();
         if (events.length !== invitation.eventIds.length) throw new ApiError({ code: "INVITATION_EVENTS_CHANGED", message: "One or more invited events are no longer published.", status: 409 });
-        const latestEventEnd = Math.max(...events.map((event) => new Date(event.publishedData!.date + "T23:59:59Z").getTime()));
-        expiresAt = new Date(Math.max(latestEventEnd, Date.now()) + 30 * 24 * 60 * 60 * 1000);
+        expiresAt = invitationExpiry(events.map((event) => event.publishedData!.date));
       }
       const token = input.token ?? issueInvitationToken();
       const updated = await GuestInvitationModel.updateOne({ _id: invitationId, weddingId, status: invitation.status }, {

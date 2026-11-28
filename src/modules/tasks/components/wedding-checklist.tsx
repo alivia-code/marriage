@@ -18,8 +18,7 @@ type Filter = typeof filters[number][0];
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const formatDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00Z`));
 const messageFrom = (error: unknown) => error instanceof Error ? error.message : "Something went wrong. Please try again.";
-type ReminderPreference = { enabled: boolean; hasEmail: boolean; emailVerified: boolean };
-type Checklist = { tasks: WeddingTask[]; events: TaskEvent[]; reminders: ReminderPreference };
+type Checklist = { tasks: WeddingTask[]; events: TaskEvent[] };
 type Editor = { details: TaskDetails } & ({ id: null } | { id: string; original: TaskDetails });
 
 export function WeddingChecklist({ weddingId }: { weddingId: string }) {
@@ -33,7 +32,6 @@ export function WeddingChecklist({ weddingId }: { weddingId: string }) {
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [savingReminder, setSavingReminder] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const filterGroup = useRef<HTMLDivElement>(null);
@@ -159,20 +157,6 @@ export function WeddingChecklist({ weddingId }: { weddingId: string }) {
     finally { setBusy(false); }
   }
 
-  async function saveReminderPreference(enabled: boolean) {
-    setSavingReminder(true);
-    setActionError("");
-    setMessage("");
-    try {
-      const { reminders } = await workspaceApi<{ reminders: ReminderPreference }>(endpoint, {
-        method: "PATCH", body: JSON.stringify({ enabled }),
-      });
-      setChecklist((current) => current && { ...current, reminders });
-      setMessage(enabled ? "Task reminder emails enabled." : "Task reminder emails disabled.");
-    } catch (error) { setActionError(messageFrom(error)); }
-    finally { setSavingReminder(false); }
-  }
-
   return <section className={styles.checklist} aria-labelledby="tasks-title">
     <header className={styles.header}>
       <div>
@@ -182,20 +166,6 @@ export function WeddingChecklist({ weddingId }: { weddingId: string }) {
       <button className={styles.primary} ref={addButton} type="button" disabled={!checklist || busy || editorOpen}
         onClick={(event) => openEditor(event.currentTarget)}><WorkspaceIcon name="add" /> Add task</button>
     </header>
-
-    {checklist && <div className={styles.card}>
-      <label className={styles.reminderPreference}>
-        <input type="checkbox" checked={checklist.reminders.enabled}
-          disabled={savingReminder || (!checklist.reminders.emailVerified && !checklist.reminders.enabled)}
-          onChange={(event) => void saveReminderPreference(event.target.checked)} />
-        Email me task reminders
-      </label>
-      <p>{checklist.reminders.emailVerified
-        ? "Get one email for each task you create when it’s due today or tomorrow. The wedding owner covers tasks whose creator can’t receive reminders."
-        : checklist.reminders.hasEmail
-          ? <>Reminders require a verified email. <a href="/forgot-password">Reset your password</a> using the link sent to your account email to verify it.</>
-          : "An account email is required to receive reminders."}</p>
-    </div>}
 
     {!checklist && (loadError ? <div className={styles.card}>
       <p role="alert" className={styles.error}>{loadError}</p>

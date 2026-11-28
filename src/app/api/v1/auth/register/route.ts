@@ -21,8 +21,10 @@ export async function POST(request: Request) {
     assertSameOrigin(request);
     const input = registerSchema.parse(await readJson(request));
     await connectToDatabase();
-    await enforceAuthRateLimit(request, "register", input.phoneNumber, 5);
-    const email = input.email || undefined;
+    await enforceAuthRateLimit(request, "register", "", 20, "ip");
+    await enforceAuthRateLimit(request, "register", input.phoneNumber, 5, "identifier");
+    const email = input.email?.toLowerCase() || undefined;
+    if (email) await enforceAuthRateLimit(request, "register", email, 5, "identifier");
     const collision = await AccountModel.exists({ $or: [{ phoneNumber: input.phoneNumber }, ...(email ? [{ email }] : [])] });
     if (collision) throw new ApiError({ code: "ACCOUNT_EXISTS", message: "An account already uses that phone number or email.", status: 409 });
     const recovery = email ? undefined : issueRecoveryCode();
@@ -37,7 +39,7 @@ export async function POST(request: Request) {
       user: { id: account.id, fullName: account.fullName, phoneNumber: account.phoneNumber, email: account.email },
       ...(recovery ? { recoveryCode: recovery.code } : {}),
     } }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
-    await createSession(account.id, response);
+    await createSession(account.id, 0, response);
     return response;
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === 11000) return errorResponse(new ApiError({ code: "ACCOUNT_EXISTS", message: "An account already uses that phone number or email.", status: 409 }));

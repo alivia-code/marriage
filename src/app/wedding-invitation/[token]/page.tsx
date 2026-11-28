@@ -11,12 +11,7 @@ export default async function GuestInvitationPage({ params }: { params: Promise<
   const { token } = await params;
   try {
     const { invitation, publication } = await getInvitedWeddingPublication(token);
-    const visibleEventIds = new Set(publication.content.events.map((event) => event.id));
-    const wedding = {
-      ...publication.content,
-      events: [...publication.content.events, ...invitation.events.filter((event) => event.visibility === "PRIVATE" && !visibleEventIds.has(event.id))],
-    };
-    return <PublicWeddingHomepage wedding={wedding} templateId={publication.templateId} invitation={{ token, guests: invitation.guests, events: invitation.events }} />;
+    return <PublicWeddingHomepage wedding={publication.content} templateId={publication.templateId} personalization={publication.personalization} invitation={{ token, guests: invitation.guests, events: invitation.events }} />;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;

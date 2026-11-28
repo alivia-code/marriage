@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyWebsiteContent, createEventSchema, editEventSchema, getPublicWebsiteContent, websiteEventSchema, websiteContentSchema } from "../src/modules/website/website-content.ts";
+import { createEmptyWebsiteContent, createEventSchema, editEventSchema, getInvitationEvents, websiteEventSchema, websiteContentSchema } from "../src/modules/website/website-content.ts";
 import { getWeddingMonogram } from "../src/modules/website/wedding-monogram.ts";
 
 test("the monogram can be calculated outside the client component tree", () => {
@@ -44,7 +44,9 @@ test("events default to public for legacy content and can be marked invitation-o
   assert.equal(privateEvent.events[0].visibility, "PRIVATE");
   assert.equal(websiteContentSchema.safeParse({ ...content, events: [{ ...legacyEvent, visibility: "UNLISTED" }] }).success, false);
   const mixed = websiteContentSchema.parse({ ...content, events: [legacyEvent, { ...legacyEvent, id: "event-2", visibility: "PRIVATE" }] });
-  assert.deepEqual(getPublicWebsiteContent(mixed).events.map((event) => event.id), ["event-1"]);
+  assert.deepEqual(getInvitationEvents(mixed, []), []);
+  assert.deepEqual(getInvitationEvents(mixed, ["event-1"]).map((event) => event.id), ["event-1"]);
+  assert.deepEqual(getInvitationEvents(mixed, ["event-2"]).map((event) => event.id), ["event-2"]);
 });
 
 test("website content validation enforces URL and collection constraints", () => {
@@ -77,6 +79,9 @@ test("new events require venue details and an end time after the start", () => {
   assert.equal(createEventSchema.safeParse({ ...event, endTime: "14:00", address: " " }).success, false);
   assert.equal(createEventSchema.safeParse({ ...event, endTime: "14:00" }).success, true);
   assert.deepEqual(editEventSchema.parse({ title: "Mehendi Ceremony" }), { title: "Mehendi Ceremony" });
+  for (const field of ["startTime", "endTime", "date", "venue", "address"]) {
+    assert.equal(editEventSchema.safeParse({ [field]: "" }).success, false);
+  }
 });
 
 test("directions accept Google Maps links and reject unrelated or unsafe URLs", () => {

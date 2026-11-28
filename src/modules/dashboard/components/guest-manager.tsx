@@ -1,5 +1,7 @@
 "use client";
 
+import { guestContactSchema, guestPhonePattern } from "@/modules/guests/domain/guest-contact";
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "../styles/dashboard.module.css";
 import { GuestEventAssignments } from "./guest-event-assignments";
@@ -26,6 +28,8 @@ export function GuestManager({ weddingId, publicationRevision, canApproveInvitat
   const [recipient, setRecipient] = useState<RecipientSelection>({ type: "GUEST", id: "" });
   const [assignmentRevision, setAssignmentRevision] = useState(0);
   const [editingGuest, setEditingGuest] = useState<Guest | null>(null);
+  const [editingContacts, setEditingContacts] = useState(false);
+  const showContactInputs = editingContacts || guestContactSchema.safeParse(editingGuest).success;
   const [guestFamilyId, setGuestFamilyId] = useState("");
   const [guestEvents, setGuestEvents] = useState<string[]>([]);
   const [quickInvite, setQuickInvite] = useState<{ guestId: string; eventIds: string[] } | null>(null);
@@ -104,7 +108,14 @@ export function GuestManager({ weddingId, publicationRevision, canApproveInvitat
     setSaving(true); setError(""); setMessage("");
     const form = new FormData(event.currentTarget);
     try {
-      await request("/api/v1/weddings/" + weddingId + "/guests/" + editingGuest._id, { method: "PATCH", body: JSON.stringify({ side: form.get("side") || null, fullName: String(form.get("fullName")), allowedHeadcount: Number(form.get("allowedHeadcount")), phoneNumber: String(form.get("phoneNumber") ?? ""), email: String(form.get("email") ?? ""), familyGroupId: String(form.get("familyGroupId") ?? ""), notes: String(form.get("notes") ?? "") }) });
+      const contact = (["phoneNumber", "email"] as const).flatMap((key) => {
+        const value = form.get(key);
+        return typeof value === "string" && value !== editingGuest[key] ? [[key, value]] : [];
+      });
+      await request("/api/v1/weddings/" + weddingId + "/guests/" + editingGuest._id, { method: "PATCH", body: JSON.stringify({
+        side: form.get("side") || null, fullName: String(form.get("fullName")), allowedHeadcount: Number(form.get("allowedHeadcount")),
+        ...Object.fromEntries(contact), familyGroupId: String(form.get("familyGroupId") ?? ""), notes: String(form.get("notes") ?? ""),
+      }) });
       setEditingGuest(null); setMessage("Guest details updated."); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Guest details could not be updated."); }
     finally { setSaving(false); }
@@ -150,7 +161,9 @@ export function GuestManager({ weddingId, publicationRevision, canApproveInvitat
     {!loaded ? (busy ? <p role="status">Loading guest records…</p> : <button className={styles.secondary} type="button" onClick={() => void load()}>Retry loading guests</button>) : <>
       <div className={styles.guestComposer}>
         <h3>Add a guest</h3>
-          <form id="individual-guest-form" className={`${styles.editorForm} ${styles.guestEditor}`} onSubmit={addGuest}>
+          <form id="individual-guest-form" className={`${styles.editorForm} ${styles.guestEditor}`} onSubmit={addGuest} onInvalid={(event) => {
+            if (guestDetails.current?.contains(event.target as Node)) guestDetails.current.open = true;
+          }}>
             <div className={styles.grid}>
               <label>Guest name<input ref={guestName} name="fullName" required maxLength={120} /></label>
               <label>Allowed headcount<input name="allowedHeadcount" type="number" inputMode="numeric" min={1} max={Number.MAX_SAFE_INTEGER} step={1} defaultValue={1} required aria-describedby="guest-headcount-help" /></label>
@@ -160,16 +173,16 @@ export function GuestManager({ weddingId, publicationRevision, canApproveInvitat
               onChange={(id, checked) => setGuestEvents((current) => checked ? [...current, id] : current.filter((entry) => entry !== id))} />
               : <p className={styles.notice}>You can add the guest now and choose events after publishing your schedule.</p>}
             <details ref={guestDetails} className={styles.guestContact}>
-              <summary>Contact and family details</summary>
+              <summary>Contact and family details <span>· Contact required</span></summary>
               <div className={styles.grid}>
-                <label>Mobile number (optional)<input name="phoneNumber" type="tel" placeholder="+919876543210" pattern="\+[1-9][0-9]{7,14}" /></label>
-                <label>Email (optional)<input name="email" type="email" maxLength={254} /></label>
+                <label>Mobile number<input name="phoneNumber" type="tel" autoComplete="tel" placeholder="+919876543210" pattern={guestPhonePattern} required /></label>
+                <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
                 <WeddingSideField />
                 {families.length > 0 && <label>Family group (optional)<select name="familyGroupId" value={guestFamilyId} onChange={(event) => setGuestFamilyId(event.target.value)}>
                   <option value="">No family group</option>{familyOptions}
                 </select></label>}
               </div>
-              <p className={styles.guestFieldHelp}>Add an email to send invitations. Guests without email can use a shared link.</p>
+              <p className={styles.guestFieldHelp}>Enter both a valid email address and a mobile number with its country code.</p>
             </details>
             <button className={styles.primary} disabled={saving || busy} type="submit">Add guest</button>
           </form>
@@ -207,7 +220,10 @@ export function GuestManager({ weddingId, publicationRevision, canApproveInvitat
         <strong>{guest.fullName}</strong> · Up to {guest.allowedHeadcount ?? 1} {(guest.allowedHeadcount ?? 1) === 1 ? "person" : "people"} · {sideLabel(guest.side)}
         {guest.familyGroupId && familyNames.has(guest.familyGroupId) && ` · ${familyNames.get(guest.familyGroupId)}`}
         {guest.email ? ` · ${guest.email}` : ""}{guest.phoneNumber ? ` · ${guest.phoneNumber}` : ""}
-        <div className={styles.actions}><button className={styles.secondary} type="button" disabled={saving} onClick={() => setEditingGuest(guest)}>Edit</button><button className={styles.danger} type="button" disabled={saving} onClick={() => void archiveGuest(guest)}>Archive</button></div>
+        <div className={styles.actions}><button className={styles.secondary} type="button" disabled={saving} onClick={() => {
+          setEditingContacts(false);
+          setEditingGuest(guest);
+        }}>Edit</button><button className={styles.danger} type="button" disabled={saving} onClick={() => void archiveGuest(guest)}>Archive</button></div>
       </li>)}</ul> : <p>No guests added yet.</p>}
       {editingGuest && <form key={editingGuest._id} className={styles.editorForm} onSubmit={updateGuest}>
         <h3>Edit {editingGuest.fullName}</h3>
@@ -215,8 +231,10 @@ export function GuestManager({ weddingId, publicationRevision, canApproveInvitat
         <label>Full name<input name="fullName" defaultValue={editingGuest.fullName} required maxLength={120} /></label>
         <label>Allowed headcount<input name="allowedHeadcount" type="number" inputMode="numeric" min={1} max={Number.MAX_SAFE_INTEGER} step={1} defaultValue={editingGuest.allowedHeadcount ?? 1} required /></label>
         <p className={styles.guestFieldHelp}>This applies to new invitations. Existing links keep their original allowance.</p>
-        <label>Mobile number<input name="phoneNumber" type="tel" defaultValue={editingGuest.phoneNumber ?? ""} pattern="\+[1-9][0-9]{7,14}" /></label>
-        <label>Email<input name="email" type="email" defaultValue={editingGuest.email ?? ""} maxLength={254} /></label>
+        {showContactInputs ? <>
+          <label>Mobile number<input name="phoneNumber" type="tel" autoComplete="tel" defaultValue={editingGuest.phoneNumber ?? ""} pattern={guestPhonePattern} required /></label>
+          <label>Email address<input name="email" type="email" autoComplete="email" defaultValue={editingGuest.email ?? ""} maxLength={254} required /></label>
+        </> : <p className={styles.guestFieldHelp}>This guest has incomplete contact details. <button type="button" onClick={() => setEditingContacts(true)}>Add email and mobile number</button></p>}
         <label>Family group (optional)<select name="familyGroupId" defaultValue={editingGuest.familyGroupId ?? ""}><option value="">No family group</option>{familyOptions}</select></label>
         <label>Notes<textarea name="notes" defaultValue={editingGuest.notes ?? ""} maxLength={1000} /></label>
         <div className={styles.actions}><button className={styles.primary} disabled={saving} type="submit">Save guest</button><button className={styles.secondary} disabled={saving} type="button" onClick={() => setEditingGuest(null)}>Cancel</button></div>

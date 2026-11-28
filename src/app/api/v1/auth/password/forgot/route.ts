@@ -18,7 +18,8 @@ export async function POST(request: NextRequest) {
     if (!isEmail) throw new ApiError({ code: "PHONE_RECOVERY_NOT_CONFIGURED", message: "Phone-based password recovery requires a configured mobile OTP provider.", status: 503 });
     const email = z.string().email().max(254).parse(identifier).toLowerCase();
     await connectToDatabase();
-    await enforceAuthRateLimit(request, "password-reset", email, 5);
+    await enforceAuthRateLimit(request, "password-reset-request", "", 20, "ip");
+    await enforceAuthRateLimit(request, "password-reset-request", email, 5, "identifier");
     after(() => emailPasswordResetIfActive(email, returnTo));
     return NextResponse.json({ success: true, message: "If an active account uses that email, we’ll send password reset instructions.", data: {} });
   } catch (error) { return errorResponse(error); }

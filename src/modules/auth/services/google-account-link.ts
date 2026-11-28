@@ -5,6 +5,7 @@ import { AccountModel } from "@/server/db/models/account";
 import { workspaceInvitationReturnPath } from "@/modules/auth/workspace-invitation-return";
 
 const linkLifetimeSeconds = 300;
+const verifyEmailMessage = "Verify this account’s email by resetting its password, then start Google sign-in again.";
 export const googleLinkCookie = "mmm_google_link";
 export const googleLinkCookieOptions = {
   httpOnly: true,
@@ -36,32 +37,37 @@ export async function resolveGoogleAccount(
   const subject = profile.sub;
   const email = profile.email.toLowerCase();
   const authoritative = isGoogleAuthoritative(email, profile.hd);
-  const linked = await AccountModel.findOne({ googleSubject: subject }).select("_id accountStatus email +emailVerifiedFor");
+  const linked = await AccountModel.findOne({ googleSubject: subject })
+    .select("_id accountStatus authVersion email +emailVerifiedFor +passwordHash +passwordEmailVerifiedFor");
   if (linked) {
     if (linked.accountStatus !== "ACTIVE") return { error: "This account is unavailable." };
-    if (authoritative && linked.email === email && linked.emailVerifiedFor !== email) {
+    const authoritativeAddress = authoritative && linked.email === email;
+    if (linked.passwordHash && linked.passwordEmailVerifiedFor !== linked.email && !authoritativeAddress) {
+      return { error: verifyEmailMessage };
+    }
+    if (authoritativeAddress && linked.emailVerifiedFor !== email) {
       await AccountModel.updateOne({ _id: linked._id, accountStatus: "ACTIVE", googleSubject: subject, email }, { $set: { emailVerifiedFor: email } });
     }
-    return { accountId: linked._id.toString() };
+    return { accountId: linked._id.toString(), authVersion: linked.authVersion ?? 0 };
   }
 
-  const existing = await AccountModel.findOne({ email }).select("+googleSubject accountStatus");
+  const existing = await AccountModel.findOne({ email }).select("email authVersion accountStatus +googleSubject +emailVerifiedFor");
   if (!existing) {
     const created = await AccountModel.create({
       fullName: profile.name ?? email.split("@")[0], email, googleSubject: subject,
       ...(authoritative ? { emailVerifiedFor: email } : {}),
     });
-    return { accountId: created._id.toString() };
+    return { accountId: created._id.toString(), authVersion: 0 };
   }
   if (existing.accountStatus !== "ACTIVE") return { error: "This account is unavailable." };
   if (existing.googleSubject && existing.googleSubject !== subject) return { error: "Google sign-in could not be linked to this account." };
 
   const link = { accountId: existing._id.toString(), email, subject, returnTo };
-  if (existing.googleSubject === subject) return { accountId: link.accountId };
-  if (!authoritative) return { pendingLink: link };
-
-  const accountId = await linkGoogleAccount(link);
-  return accountId ? { accountId } : { error: "Google sign-in could not be linked to this account. Please try again." };
+  if (existing.googleSubject === subject) return { error: "Start Google sign-in again to use the linked account." };
+  if (existing.emailVerifiedFor !== email) {
+    return { error: verifyEmailMessage };
+  }
+  return { pendingLink: link };
 }
 
 function signature(payload: string, secret: string) {
@@ -93,7 +99,7 @@ export function readGoogleLink(value: string | undefined) {
 
 export async function linkGoogleAccount(
   link: Pick<PendingLink, "accountId" | "email" | "subject">,
-  passwordHash?: string,
+  passwordHash: string,
 ) {
   // Compare the current account state in the write so concurrent links and password
   // resets cannot overwrite a different Google identity or reuse an old password.
@@ -102,10 +108,14 @@ export async function linkGoogleAccount(
       _id: link.accountId,
       email: link.email,
       accountStatus: "ACTIVE",
-      googleSubject: { $in: [null, link.subject] },
-      ...(passwordHash === undefined ? {} : { passwordHash }),
-    }, { $set: { googleSubject: link.subject, ...(passwordHash === undefined ? { emailVerifiedFor: link.email } : {}) } }, { new: true }).select("_id");
-    return updated?._id.toString();
+      googleSubject: null,
+      emailVerifiedFor: link.email,
+      passwordHash,
+    }, {
+      $set: { googleSubject: link.subject, passwordEmailVerifiedFor: link.email },
+      $inc: { authVersion: 1 },
+    }, { new: true }).select("authVersion");
+    return updated?.authVersion;
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === 11000) return undefined;
     throw error;

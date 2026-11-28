@@ -7,8 +7,8 @@ import { ApiError, errorResponse } from "@/server/errors/api-error";
 import { readJson } from "@/server/http/read-json";
 
 const locationSchema = z.object({
-  venue: z.string().trim().max(200),
-  city: z.string().trim().max(100),
+  venue: z.string().trim().min(1, "Enter the main wedding venue.").max(200),
+  city: z.string().trim().min(1, "Enter the wedding city.").max(100),
   state: z.string().trim().max(100),
   country: z.string().trim().max(100),
   latitude: z.number().min(-90).max(90).optional().nullable(),

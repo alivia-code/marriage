@@ -18,9 +18,9 @@ export async function replaceEventAssignments({
   })), { session });
 }
 
-export async function getEligibleEventsForGuests(weddingId: Types.ObjectId | string, guestIds: Types.ObjectId[]) {
+export async function getEligibleEventsForGuests(weddingId: Types.ObjectId | string, guestIds: Types.ObjectId[], session?: ClientSession) {
   if (!guestIds.length) return new Map<string, Set<string>>();
-  const guests = await GuestModel.find({ weddingId, _id: { $in: guestIds }, status: "ACTIVE" }).select("_id familyGroupId").lean();
+  const guests = await GuestModel.find({ weddingId, _id: { $in: guestIds }, status: "ACTIVE" }).select("_id familyGroupId").session(session ?? null).lean();
   if (!guests.length) return new Map<string, Set<string>>();
 
   const familyIds = [...new Set(guests.flatMap((guest) => guest.familyGroupId ? [guest.familyGroupId] : []))];
@@ -28,10 +28,9 @@ export async function getEligibleEventsForGuests(weddingId: Types.ObjectId | str
     { subjectType: "GUEST", subjectId: { $in: guests.map((guest) => guest._id) } },
     ...(familyIds.length ? [{ subjectType: "FAMILY", subjectId: { $in: familyIds } }] : []),
   ];
-  const [events, assignments] = await Promise.all([
-    WeddingEventModel.find({ weddingId, isPublished: true }).select("eventKey").lean(),
-    GuestEventAssignmentModel.find({ weddingId, $or: assignmentScopes }).select("subjectType subjectId eventId isEligible").lean(),
-  ]);
+  const events = await WeddingEventModel.find({ weddingId, isPublished: true }).select("eventKey").session(session ?? null).lean();
+  const assignments = await GuestEventAssignmentModel.find({ weddingId, $or: assignmentScopes })
+    .select("subjectType subjectId eventId isEligible").session(session ?? null).lean();
   const eventIds = events.map((event) => event.eventKey);
   const eligibilityAssignments: EventEligibilityAssignment[] = assignments.map((assignment) => ({
     subjectType: assignment.subjectType,

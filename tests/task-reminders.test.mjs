@@ -45,7 +45,7 @@ const checklistUrl = origin + "/dashboard#tasks";
 const cursor = (items) => ({ select: () => ({ lean: () => ({ cursor: () => items }) }) });
 const queryResult = (items) => ({ select: () => ({ lean: async () => items }) });
 
-test("cron rejects missing and incorrect bearer secrets before reading any wedding", async (t) => {
+test("paused cron rejects unauthorized calls and never queries weddings", async (t) => {
   const query = t.mock.method(WeddingModel, "find", () => cursor([]));
   globalThis.mongooseCache.connection = mongoose;
   const request = (authorization) => new Request(origin + "/api/v1/jobs/task-reminders", {
@@ -54,8 +54,10 @@ test("cron rejects missing and incorrect bearer secrets before reading any weddi
   assert.equal((await cron(request())).status, 401);
   assert.equal((await cron(request("Bearer wrong"))).status, 401);
   assert.equal(query.mock.callCount(), 0);
-  assert.equal((await cron(request("Bearer " + secret))).status, 200);
-  assert.equal(query.mock.callCount(), 1);
+  const paused = await cron(request("Bearer " + secret));
+  assert.equal(paused.status, 200);
+  assert.equal((await paused.json()).message, "Task reminders are paused.");
+  assert.equal(query.mock.callCount(), 0);
 });
 
 test("reminders respect India dates, current planner preferences, and atomic per-task deduplication", async (t) => {

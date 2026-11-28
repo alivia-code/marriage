@@ -6,7 +6,7 @@ import { memberRoleLabel, type MemberRole } from "@/modules/members/roles";
 import { workspaceApi } from "../workspace-api";
 import styles from "../styles/dashboard.module.css";
 
-type AccountState = "signed-out" | "mismatch" | "incomplete" | "ready";
+type AccountState = "signed-out" | "mismatch" | "unverified" | "incomplete" | "ready";
 type Action = "accept" | "decline" | "switch";
 
 export function PartnerInvitationAccept({ token, weddingTitle, role, accountState }: {
@@ -54,6 +54,7 @@ export function PartnerInvitationAccept({ token, weddingTitle, role, accountStat
         ? <p className={styles.notice}>You are signed in with a different email. Switch accounts to respond.</p>
         : accountState === "signed-out" && <p>Sign in or sign up with the invited email to accept or decline.</p>)}
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {accountState === "unverified" && <p className={styles.notice}>Confirm ownership of the invited email using a password reset link. You’ll return here after choosing a new password.</p>}
       {decision === "accepted" ? <p role="status">Invitation accepted. Opening your workspace…</p>
         : decision === "declined" ? <>
           <p className={styles.success} role="status">Invitation declined. You’ll need a new invitation if you decide to join later.</p>
@@ -67,6 +68,7 @@ export function PartnerInvitationAccept({ token, weddingTitle, role, accountStat
           {accountState === "mismatch" && <button className={styles.primary} type="button" disabled={Boolean(busy)} onClick={() => void respond("switch")}>
             {busy === "switch" ? "Switching…" : "Switch account"}
           </button>}
+          {accountState === "unverified" && <a className={styles.primary} href={"/forgot-password?return_to=" + returnTo}>Verify email</a>}
           {accountState === "ready" && <button className={styles.primary} type="button" disabled={Boolean(busy)} onClick={() => void respond("accept")}>
             {busy === "accept" ? "Accepting…" : "Accept Invitation"}
           </button>}

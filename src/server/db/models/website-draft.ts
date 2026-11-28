@@ -5,6 +5,8 @@ const websiteDraftSchema = new Schema({
   schemaVersion: { type: Number, required: true, default: 1 },
   templateId: { type: String, enum: ["EDITORIAL_ROMANCE", "MODERN_CLASSIC", "INDIAN_CONTEMPORARY", "INTIMATE_CELEBRATION"], required: true, default: "EDITORIAL_ROMANCE" },
   content: { type: Schema.Types.Mixed, required: true },
+  personalization: Schema.Types.Mixed,
+  setupStatus: { type: String, enum: ["PENDING", "COMPLETE"] },
   updatedBy: { type: Schema.Types.ObjectId, ref: "Account", required: true },
 }, { timestamps: true, collection: "websiteDrafts", minimize: false });
 

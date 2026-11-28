@@ -15,9 +15,9 @@ const createWeddingSchema = z.object({
   weddingTitle: z.string().trim().min(1).max(160),
   brideName: z.string().trim().min(1).max(120),
   groomName: z.string().trim().min(1).max(120),
-  weddingDate: z.iso.date().nullable().optional(),
-  venue: z.string().trim().max(200).default(""),
-  city: z.string().trim().max(100).default(""),
+  weddingDate: z.iso.date(),
+  venue: z.string().trim().min(1, "Enter the main wedding venue.").max(200),
+  city: z.string().trim().min(1, "Enter the wedding city.").max(100),
   state: z.string().trim().max(100).default(""),
   country: z.string().trim().max(100).default(""),
 });
@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
     if (!member) return NextResponse.json({ success: true, message: "No active wedding", data: { wedding: null } });
     const wedding = await WeddingModel.findOne({ _id: member.weddingId, status: "ACTIVE" }).lean();
     if (!wedding) return NextResponse.json({ success: true, message: "No active wedding", data: { wedding: null } });
-    return NextResponse.json({ success: true, message: "Wedding loaded", data: { wedding: { id: wedding._id.toString(), weddingTitle: wedding.weddingTitle, slug: wedding.slug, weddingDate: wedding.weddingDate?.toISOString().slice(0, 10) ?? null, location: wedding.location, websiteVisibility: wedding.websiteVisibility, role: member.role } } });
+    const setupPending = member.role === "ADMIN" && Boolean(await WebsiteDraftModel.exists({ weddingId: wedding._id, setupStatus: "PENDING" }));
+    return NextResponse.json({ success: true, message: "Wedding loaded", data: { wedding: { id: wedding._id.toString(), weddingTitle: wedding.weddingTitle, slug: wedding.slug, weddingDate: wedding.weddingDate?.toISOString().slice(0, 10) ?? null, location: wedding.location, websiteVisibility: wedding.websiteVisibility, role: member.role, setupPending } } });
   } catch (error) {
     return errorResponse(error);
   }
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
           ownerAccountId: account._id,
           weddingTitle: input.weddingTitle,
           slug,
-          ...(input.weddingDate ? { weddingDate: new Date(`${input.weddingDate}T00:00:00Z`) } : {}),
+          weddingDate: new Date(`${input.weddingDate}T00:00:00Z`),
           location,
           websiteVisibility: "HIDDEN",
           status: "ACTIVE",
@@ -67,11 +68,11 @@ export async function POST(request: NextRequest) {
         const content = createEmptyWebsiteContent({
           brideName: input.brideName,
           groomName: input.groomName,
-          weddingDate: input.weddingDate ?? null,
+          weddingDate: input.weddingDate,
           venue: input.venue,
           location: [input.city, input.state, input.country].filter(Boolean).join(", "),
         });
-        await WebsiteDraftModel.create([{ weddingId: wedding._id, schemaVersion: 1, templateId: "EDITORIAL_ROMANCE", content, updatedBy: account._id }], { session: mongoSession });
+        await WebsiteDraftModel.create([{ weddingId: wedding._id, schemaVersion: 1, templateId: "EDITORIAL_ROMANCE", content, setupStatus: "PENDING", updatedBy: account._id }], { session: mongoSession });
         createdWedding = { _id: wedding._id, slug: wedding.slug };
       });
     } finally {

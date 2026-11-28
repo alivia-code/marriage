@@ -21,23 +21,29 @@ export async function POST(request: NextRequest) {
       throw new ApiError({ code: "GOOGLE_LINK_EXPIRED", message: "This linking request is invalid or expired. Start Google sign-in again.", status: 400 });
     }
     await connectToDatabase();
-    await enforceAuthRateLimit(request, "login", input.identifier, 10);
+    await enforceAuthRateLimit(request, "login", "", 40, "ip");
     const account = await AccountModel.findOne({
       $or: [{ phoneNumber: input.identifier }, { email: input.identifier.toLowerCase() }],
       accountStatus: "ACTIVE",
-    }).select("+passwordHash fullName phoneNumber email");
-    const passwordMatches = await argon2.verify(account?.passwordHash ?? invalidAccountHash, input.password).catch(() => false);
-    if (!account || !account.passwordHash || !passwordMatches) {
+    }).select("fullName phoneNumber email authVersion +passwordHash +googleSubject +passwordEmailVerifiedFor");
+    await enforceAuthRateLimit(request, "login", account ? `account:${account.id}` : `identifier:${input.identifier}`, 10, "identifier");
+    const passwordHash = account?.googleSubject && (!account.email || account.passwordEmailVerifiedFor !== account.email)
+      ? undefined : account?.passwordHash;
+    const passwordMatches = await argon2.verify(passwordHash ?? invalidAccountHash, input.password).catch(() => false);
+    if (!account || !passwordHash || !passwordMatches) {
       throw new ApiError({ code: "INVALID_CREDENTIALS", message: "The supplied credentials are invalid.", status: 401 });
     }
-    if (pendingLink && (account.id !== pendingLink.accountId || !(await linkGoogleAccount(pendingLink, account.passwordHash)))) {
+    const authVersion = pendingLink
+      ? account.id === pendingLink.accountId ? await linkGoogleAccount(pendingLink, passwordHash) : undefined
+      : account.authVersion ?? 0;
+    if (authVersion == null) {
       throw new ApiError({ code: "GOOGLE_LINK_FAILED", message: "Use the Make My Marriage account that matches your Google email, or start Google sign-in again.", status: 409 });
     }
     const response = NextResponse.json({ success: true, message: "Login successful", data: {
       user: { id: account.id, fullName: account.fullName, phoneNumber: account.phoneNumber, email: account.email },
       ...(pendingLink ? { returnTo: pendingLink.returnTo || "/dashboard" } : {}),
     } });
-    await createSession(account.id, response);
+    await createSession(account.id, authVersion, response);
     if (request.cookies.has(googleLinkCookie)) {
       response.cookies.set(googleLinkCookie, "", { ...googleLinkCookieOptions, maxAge: 0 });
     }

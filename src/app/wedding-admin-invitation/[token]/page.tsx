@@ -20,10 +20,12 @@ export default async function PartnerInvitationPage({ params }: { params: Promis
   const wedding = await WeddingModel.findOne({ _id: invitation.weddingId, status: "ACTIVE" }).select("weddingTitle").lean();
   if (!wedding) notFound();
   const cookieStore = await cookies();
-  let accountState: "signed-out" | "mismatch" | "incomplete" | "ready" = "signed-out";
+  let accountState: "signed-out" | "mismatch" | "unverified" | "incomplete" | "ready" = "signed-out";
   try {
     const account = await getAuthenticatedAccountFromToken(cookieStore.get(SESSION_COOKIE)?.value);
-    accountState = account.email?.toLowerCase() !== invitation.invitedEmail ? "mismatch" : account.phoneNumber ? "ready" : "incomplete";
+    if (account.email?.toLowerCase() !== invitation.invitedEmail) accountState = "mismatch";
+    else if (account.emailVerifiedFor !== account.email) accountState = "unverified";
+    else accountState = account.phoneNumber ? "ready" : "incomplete";
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
   }

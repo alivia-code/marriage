@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
 import { AccountModel } from "@/server/db/models/account";
 import { SessionModel } from "@/server/db/models/session";
@@ -9,10 +10,10 @@ export const SESSION_COOKIE = "mmm_session";
 const sessionLifetimeSeconds = 60 * 60 * 24 * 14;
 const hashToken = (value: string) => createHash("sha256").update(value).digest("hex");
 
-export async function createSession(accountId: string, response: NextResponse) {
+export async function createSession(accountId: string, authVersion: number, response: NextResponse) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + sessionLifetimeSeconds * 1000);
-  await SessionModel.create({ accountId, sessionTokenHash: hashToken(token), expiresAt });
+  await SessionModel.create({ accountId, authVersion, sessionTokenHash: hashToken(token), expiresAt });
   response.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -31,8 +32,13 @@ export async function getAuthenticatedAccountFromToken(token: string | undefined
   if (!token) throw new ApiError({ code: "AUTHENTICATION_REQUIRED", message: "Authentication is required.", status: 401 });
   const session = await SessionModel.findOne({ sessionTokenHash: hashToken(token), expiresAt: { $gt: new Date() } }).lean();
   if (!session) throw new ApiError({ code: "AUTHENTICATION_REQUIRED", message: "Authentication is required.", status: 401 });
-  const account = await AccountModel.findOne({ _id: session.accountId, accountStatus: "ACTIVE" }).select("fullName phoneNumber email +emailVerifiedFor").lean();
-  if (!account) throw new ApiError({ code: "AUTHENTICATION_REQUIRED", message: "Authentication is required.", status: 401 });
+  const account = await AccountModel.findOne({ _id: session.accountId, accountStatus: "ACTIVE" })
+    .select("fullName phoneNumber email authVersion +emailVerifiedFor +googleSubject").lean();
+  // Legacy Google-linked sessions cannot distinguish Google sign-in from a pre-link password login.
+  if (!account || (session.authVersion ?? 0) !== (account.authVersion ?? 0) ||
+    (session.authVersion == null && account.googleSubject)) {
+    throw new ApiError({ code: "AUTHENTICATION_REQUIRED", message: "Authentication is required.", status: 401 });
+  }
   return account;
 }
 
@@ -54,10 +60,15 @@ export function assertSameOrigin(request: Request) {
   }
 }
 
-export async function enforceAuthRateLimit(request: Request, action: "login" | "register" | "guest-rsvp" | "guest-music" | "admin-invite" | "password-reset" | "recovery-code" | "recovery-code-generate", identifier: string, limit: number, scope: "pair" | "identifier" = "pair") {
+type RateLimitedAction = "login" | "register" | "guest-rsvp" | "guest-music" | "admin-invite" | "password-reset" | "password-reset-request" | "recovery-code" | "recovery-code-generate" | "wedding-photo";
+
+export async function enforceAuthRateLimit(request: Request, action: RateLimitedAction, identifier: string, limit: number, scope: "pair" | "identifier" | "ip" = "pair") {
   const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const normalized = identifier.trim().toLowerCase();
-  const key = hashToken(scope === "identifier" ? `${action}:identifier:${normalized}` : `${action}:${normalized}:${forwardedFor}`);
+  const proxyIp = (request.headers.get("x-vercel-forwarded-for") ?? forwardedFor).trim();
+  const ip = isIP(proxyIp) ? proxyIp.toLowerCase().replace(/^::ffff:(?=\d)/, "") : "unknown";
+  const key = hashToken(scope === "ip" ? `${action}:ip:${ip}`
+    : scope === "identifier" ? `${action}:identifier:${normalized}` : `${action}:${normalized}:${forwardedFor}`);
   const now = new Date();
   const windowMs = 15 * 60 * 1000;
   await AuthRateLimitModel.updateOne(

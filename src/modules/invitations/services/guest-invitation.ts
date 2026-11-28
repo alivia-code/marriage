@@ -8,11 +8,14 @@ import { GuestRsvpModel } from "@/server/db/models/guest-rsvp";
 import { WebsitePublicationModel } from "@/server/db/models/website-publication";
 import { WeddingModel } from "@/server/db/models/wedding";
 import { ApiError } from "@/server/errors/api-error";
-import { websiteContentSchema } from "@/modules/website/website-content";
+import { getInvitationEvents, websiteContentSchema } from "@/modules/website/website-content";
 import { activeHeadcountsByEvent, defaultHeadcount, isProtectedRsvp, resolveRsvpHeadcount } from "@/modules/guests/domain/headcount";
 
 const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export const issueInvitationToken = () => randomBytes(32).toString("base64url");
+export function invitationExpiry(dates: string[]) {
+  return new Date(Math.max(Date.now(), ...dates.map((date) => Date.parse(date + "T23:59:59Z"))) + 30 * 24 * 60 * 60 * 1000);
+}
 
 export async function getAuthorizedGuestInvitation(token: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new ApiError({ code: "INVITATION_NOT_FOUND", message: "Invitation not found.", status: 404 });
@@ -27,7 +30,7 @@ export async function getAuthorizedGuestInvitation(token: string) {
   const parsed = websiteContentSchema.safeParse(publication.publishedContent);
   if (!parsed.success) throw new ApiError({ code: "INVITATION_NOT_FOUND", message: "Invitation not found.", status: 404 });
   const guests = await GuestModel.find({ weddingId: invitation.weddingId, _id: { $in: invitation.guestIds } }).select("fullName").lean();
-  const events = parsed.data.events.filter((event) => invitation.eventIds.includes(event.id));
+  const events = getInvitationEvents(parsed.data, invitation.eventIds);
   const allowances = new Map(invitation.guestAllowances?.map(({ guestId, headcount }) => [guestId.toString(), headcount]));
   return {
     invitationId: invitation._id.toString(),

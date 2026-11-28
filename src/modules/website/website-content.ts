@@ -2,6 +2,11 @@ import { z } from "zod";
 
 export const websiteTemplateSchema = z.enum(["EDITORIAL_ROMANCE", "MODERN_CLASSIC", "INDIAN_CONTEMPORARY", "INTIMATE_CELEBRATION"]);
 export type WebsiteTemplateId = z.infer<typeof websiteTemplateSchema>;
+const websiteDateFormat = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
+
+export function websiteDateLabel(date: string | null) {
+  return date && z.iso.date().safeParse(date).success ? websiteDateFormat.format(new Date(`${date}T12:00:00Z`)) : "";
+}
 
 const text = (max: number) => z.string().trim().max(max);
 const websiteImageUrl = z.string().refine((value) => {
@@ -67,7 +72,10 @@ export const createEventSchema = websiteEventSchema.omit({ id: true }).extend({
   address: text(300).min(1, "Enter a venue address."),
 }).refine((event) => event.endTime > event.startTime, { path: ["endTime"], message: eventTimeOrderMessage });
 export const editEventSchema = websiteEventSchema.omit({ id: true, visibility: true }).partial()
-  .extend({ visibility: eventVisibility.optional() });
+  .extend({
+    visibility: eventVisibility.optional(), endTime: eventTime.optional(),
+    venue: createEventSchema.shape.venue.optional(), address: createEventSchema.shape.address.optional(),
+  });
 export const MAX_WEBSITE_EVENTS = 30;
 
 const artworkSchema = z.object({ src: websiteImageUrl, alt: text(300).min(1), title: text(160) });
@@ -111,8 +119,9 @@ export const websiteDraftUpdateContentSchema = z.preprocess(normalizeWebsiteArtw
 export type WebsiteContent = z.infer<typeof websiteContentSchema>;
 export type WeddingEvent = WebsiteContent["events"][number];
 
-export function getPublicWebsiteContent(content: WebsiteContent): WebsiteContent {
-  return { ...content, events: content.events.filter((event) => event.visibility === "PUBLIC") };
+export function getInvitationEvents(content: WebsiteContent, eventIds: readonly string[]) {
+  const assigned = new Set(eventIds);
+  return content.events.filter((event) => assigned.has(event.id));
 }
 
 export function createEmptyWebsiteContent(input: {
@@ -122,14 +131,13 @@ export function createEmptyWebsiteContent(input: {
   venue: string;
   location: string;
 }): WebsiteContent {
-  const couple = `${input.brideName} & ${input.groomName}`;
-  const dateLabel = input.weddingDate
-    ? new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${input.weddingDate}T12:00:00Z`))
-    : "";
+  const fullTitle = `${input.brideName} & ${input.groomName}`;
+  const couple = fullTitle.length <= 160 ? fullTitle : `${input.brideName.slice(0, 78).trim()} & ${input.groomName.slice(0, 78).trim()}`;
+  const dateLabel = websiteDateLabel(input.weddingDate);
   return {
     couple, bride: input.brideName, groom: input.groomName, date: input.weddingDate,
-    dateLabel, location: input.location, venue: input.venue, heroLine: "Together Forever",
-    invitation: { title: couple, copy: "", hostLine: "", location: [input.venue, input.location].filter(Boolean).join(" · ") },
+    dateLabel, location: input.location.slice(0, 160).trim(), venue: input.venue, heroLine: "Together Forever",
+    invitation: { title: couple, copy: "", hostLine: "", location: [input.venue, input.location].filter(Boolean).join(" · ").slice(0, 200).trim() },
     story: [], events: [], songs: [], artwork: [], venueStory: "", venueAddress: [input.venue, input.location].filter(Boolean).join(", "), venueDetails: [], rsvpDeadline: "", conciergePhone: "",
   };
 }

@@ -6,6 +6,7 @@ const websitePublicationSchema = new Schema({
   schemaVersion: { type: Number, required: true },
   templateId: { type: String, enum: ["EDITORIAL_ROMANCE", "MODERN_CLASSIC", "INDIAN_CONTEMPORARY", "INTIMATE_CELEBRATION"], required: true },
   publishedContent: { type: Schema.Types.Mixed, required: true },
+  personalization: Schema.Types.Mixed,
   publishedBy: { type: Schema.Types.ObjectId, ref: "Account", required: true },
   publishedAt: { type: Date, required: true },
   isCurrent: { type: Boolean, default: true, required: true },

@@ -77,6 +77,10 @@ export function WeddingSiteShell({ children, content, initialTheme = "editorial-
   const closeInvitation = () => dialogRef.current?.close();
 
   useEffect(() => {
+    if (preview) setEntered(true);
+  }, [preview]);
+
+  useEffect(() => {
     if (!invitationOpen) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -102,11 +106,11 @@ export function WeddingSiteShell({ children, content, initialTheme = "editorial-
 
   return (
     <WeddingControlsContext.Provider value={{ openInvitation }}>
-      <div className={styles.site} data-theme={theme} data-wedding-site>
+      <div className={styles.site} data-theme={theme} data-preview={Boolean(preview)} data-wedding-site>
         {entered ? (
           <>
             {children}
-            <div id="wedding-themes" className={styles.themeSwitcher} aria-label="Wedding themes" tabIndex={-1}>
+            {preview && <div id="wedding-themes" className={styles.themeSwitcher} aria-label="Wedding themes" tabIndex={-1}>
               <span className={styles.themeSwitcherLabel}>
                 <span className="material-symbols-outlined" aria-hidden="true">palette</span>
                 <span>Atelier Theme:</span>
@@ -124,7 +128,7 @@ export function WeddingSiteShell({ children, content, initialTheme = "editorial-
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
             {invitationOpen && (
               <dialog aria-labelledby="invitation-title" className={styles.invitationDialog} onClose={() => setInvitationOpen(false)} ref={dialogRef}>
                 <InvitationCard content={content} onEnter={closeInvitation} />
@@ -134,12 +138,16 @@ export function WeddingSiteShell({ children, content, initialTheme = "editorial-
               </dialog>
             )}
           </>
+        ) : preview ? (
+          <main className={styles.invitationCover}><p role="status">Loading private preview…</p></main>
         ) : (
           <main aria-labelledby="invitation-title" className={styles.invitationCover}>
             <InvitationCard content={content} isCover onEnter={() => setEntered(true)} />
           </main>
         )}
-        {preview && <p className={styles.previewNotice}>Private draft preview</p>}
+        {preview && <aside className={styles.previewNotice} aria-label="Draft preview">
+          <span>Private draft preview</span><a href="/dashboard#website">Back to Website Builder</a>
+        </aside>}
       </div>
     </WeddingControlsContext.Provider>
   );
@@ -157,7 +165,7 @@ const sectionLinks = [
   { href: "#sangeet", label: "Sangeet Music" },
 ];
 
-export function SiteHeader({ content }: { content: WebsiteContent }) {
+export function SiteHeader({ content, preview }: { content: WebsiteContent; preview?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
@@ -233,7 +241,7 @@ export function SiteHeader({ content }: { content: WebsiteContent }) {
             ...sectionLinks,
             { href: "#venue", label: content.venue || "Wedding venue" },
             { href: "#rsvp", label: "Solemn RSVP" },
-            { href: "#wedding-themes", label: "Visual Themes" },
+            ...(preview ? [{ href: "#wedding-themes", label: "Preview Themes" }] : []),
           ].map((link, index) => (
             <a href={link.href} onClick={() => {
               setMenuOpen(false);
@@ -264,7 +272,7 @@ function escapeIcsText(value: string) {
   return value.replaceAll("\\", "\\\\").replaceAll(";", "\\;").replaceAll(",", "\\,").replace(/\r\n?|\n/g, "\\n");
 }
 
-export function AddToCalendarLink({ event, couple }: { event: WeddingEvent; couple: string }) {
+export function AddToCalendarLink({ event, couple, generatedAt }: { event: WeddingEvent; couple: string; generatedAt: string }) {
   const eventUid = event.id.replace(/[^A-Za-z0-9-]/g, "");
   const coupleSlug = couple.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const content = [
@@ -283,7 +291,7 @@ export function AddToCalendarLink({ event, couple }: { event: WeddingEvent; coup
     "END:VTIMEZONE",
     "BEGIN:VEVENT",
     `UID:${eventUid}@makemymarriage.com`,
-    `DTSTAMP:${new Date().toISOString().replaceAll("-", "").replaceAll(":", "").replace(/\.\d{3}Z$/, "Z")}`,
+    `DTSTAMP:${generatedAt.replaceAll("-", "").replaceAll(":", "").replace(/\.\d{3}Z$/, "Z")}`,
     `DTSTART;TZID=Asia/Kolkata:${toIcsDate(event.date, event.startTime)}`,
     ...(event.endTime ? [`DTEND;TZID=Asia/Kolkata:${toIcsDate(event.date, event.endTime)}`] : []),
     `SUMMARY:${escapeIcsText(event.title)}`,

@@ -7,8 +7,9 @@ import { WeddingEventModel } from "@/server/db/models/wedding-event";
 import { WeddingModel } from "@/server/db/models/wedding";
 import { ApiError } from "@/server/errors/api-error";
 import { requireWeddingAdminForAccount } from "@/modules/website/services/website-access";
-import { getPublicWebsiteContent, websiteContentSchema, websiteTemplateSchema } from "@/modules/website/website-content";
+import { websiteContentSchema, websiteTemplateSchema } from "@/modules/website/website-content";
 import { PublicWeddingHomepage } from "@/modules/website/components/public-wedding-homepage";
+import { readPersonalization } from "@/modules/website/personalization";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Private wedding website preview | Make My Marriage", robots: { index: false, follow: false } };
@@ -35,5 +36,5 @@ export default async function WeddingWebsitePreview({ params }: { params: Promis
   const content = websiteContentSchema.safeParse({ ...draft.content, events: events.map((event) => event.draftData) });
   const template = websiteTemplateSchema.safeParse(draft.templateId);
   if (!content.success || !template.success) notFound();
-  return <PublicWeddingHomepage wedding={getPublicWebsiteContent(content.data)} templateId={template.data} preview />;
+  return <PublicWeddingHomepage wedding={content.data} templateId={template.data} personalization={readPersonalization(draft.personalization)} preview />;
 }

@@ -22,8 +22,8 @@ export async function generateMetadata({ params }: WeddingPageProps): Promise<Me
 export default async function WeddingPage({ params }: WeddingPageProps) {
   const { slug } = await params;
   try {
-    const { publication } = await getPublishedWeddingBySlug(slug);
-    return <PublicWeddingHomepage wedding={publication.content} templateId={publication.templateId satisfies WebsiteTemplateId} />;
+    const { publication } = await getPublishedWeddingBySlug(slug, true);
+    return <PublicWeddingHomepage wedding={publication.content} templateId={publication.templateId satisfies WebsiteTemplateId} personalization={publication.personalization} />;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
